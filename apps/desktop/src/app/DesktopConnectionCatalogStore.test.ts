@@ -58,13 +58,14 @@ function layerFor(
   encryptionAvailable = true,
   key: Ref.Ref<string> | null = null,
   fileSystemLayer: Layer.Layer<FileSystem.FileSystem> = NodeServices.layer,
+  appVersion = "1.2.3",
 ) {
   const layerEnvironment = DesktopEnvironment.layer({
     dirname: "/repo/apps/desktop/src",
     homeDirectory: baseDir,
     platform: "darwin",
     processArch: "arm64",
-    appVersion: "1.2.3",
+    appVersion,
     appPath: "/repo",
     isPackaged: true,
     resourcesPath: "/missing/resources",
@@ -286,6 +287,31 @@ describe("DesktopConnectionCatalogStore", () => {
       assert.isTrue(yield* store.set(fresh));
       assert.deepStrictEqual(yield* store.get, Option.some(fresh));
       assert.equal((yield* findBackups).length, 1);
+    }).pipe(Effect.provide(NodeServices.layer)),
+  );
+
+  it.effect("leaves the shared Nightly catalog intact if Jover cannot read it", () =>
+    Effect.gen(function* () {
+      const baseDir = yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped();
+      const key = yield* Ref.make("nightly-key");
+      const open = (version: string) =>
+        DesktopConnectionCatalogStore.DesktopConnectionCatalogStore.pipe(
+          Effect.provide(layerFor(baseDir, true, key, NodeServices.layer, version)),
+        );
+      const nightly = yield* open("0.1.16-nightly.20261212.6106");
+      const jover = yield* open("0.1.16-jover.20261212.4");
+      assert.isTrue(yield* nightly.set(emptyCatalog));
+      assert.deepStrictEqual(yield* jover.get, Option.some(emptyCatalog));
+      yield* Ref.set(key, "other-key");
+      assert.deepStrictEqual(yield* jover.get, Option.none());
+      assert.isFalse(yield* jover.set(emptyCatalog));
+      yield* Ref.set(key, "nightly-key");
+      assert.deepStrictEqual(yield* nightly.get, Option.some(emptyCatalog));
+      assert.isTrue(yield* jover.set(emptyCatalog));
+      const future = '{"schemaVersion":99,"targets":[]}';
+      assert.isTrue(yield* nightly.set(future));
+      assert.isFalse(yield* jover.set(emptyCatalog));
+      assert.deepStrictEqual(yield* nightly.get, Option.some(future));
     }).pipe(Effect.provide(NodeServices.layer)),
   );
 

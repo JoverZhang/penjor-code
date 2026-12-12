@@ -1,6 +1,7 @@
 // oxlint-disable-next-line effecttsgo/node-builtin-import -- Effect's Crypto has no generateKeyPairSync.
 import * as NodeCrypto from "node:crypto";
 import { EnvironmentId } from "@t3tools/contracts";
+import { JOVER_POLICY } from "@t3tools/shared/managedPolicyFile";
 import { RELAY_MINT_REQUEST_TYP, signRelayJwt } from "@t3tools/shared/relayJwt";
 import { assert, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
@@ -21,6 +22,7 @@ import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as AgentAwarenessRelay from "../relay/AgentAwarenessRelay.ts";
 import * as CliTokenManager from "./CliTokenManager.ts";
 import * as CloudLink from "./CloudLink.ts";
+import * as JoverConnect from "./JoverConnect.ts";
 import * as ConnectReachability from "./ConnectReachability.ts";
 import * as ManagedEndpointRuntime from "./ManagedEndpointRuntime.ts";
 import {
@@ -32,6 +34,7 @@ import {
   PUBLISH_AGENT_ACTIVITY_SECRET,
   RELAY_ENVIRONMENT_CREDENTIAL_SECRET,
   RELAY_URL_SECRET,
+  readAgentActivityPublishingActive,
 } from "./config.ts";
 import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -259,11 +262,17 @@ it.effect("mints a T3 Connect credential under the host's device approval settin
   ),
 );
 
-it.effect("unlinks on startup and refuses to link when the policy turns Connect off", () =>
+it.effect.each([
+  { source: "installed", preserve: false },
+  { source: "Jover default", preserve: true },
+])("handles existing links under the $source policy", ({ preserve }) =>
   Effect.gen(function* () {
     const stored = new Map<string, Uint8Array>([
       [CLOUD_LINKED_USER_ID, encode("user-1")],
       [RELAY_URL_SECRET, encode("https://relay.test")],
+      [RELAY_ENVIRONMENT_CREDENTIAL_SECRET, encode("credential")],
+      [PUBLISH_AGENT_ACTIVITY_SECRET, encode("true")],
+      ["session-signing-key", encode("session")],
     ]);
     const appliedConfigs: Array<unknown> = [];
     const layerDependencies = Layer.mergeAll(
@@ -283,11 +292,16 @@ it.effect("unlinks on startup and refuses to link when the policy turns Connect 
             return { status: "disabled" as const };
           }),
       }),
-      ManagedPolicy.layerTest({
-        schemaVersion: 1,
-        organization: "Example Corp",
-        limits: { connect: false },
-      }),
+      preserve
+        ? Layer.effect(
+            ManagedPolicy.ManagedPolicy,
+            ManagedPolicy.fromDocument(JOVER_POLICY.source, JOVER_POLICY.document),
+          )
+        : ManagedPolicy.layerTest({
+            schemaVersion: 1,
+            organization: "Example Corp",
+            limits: { connect: false },
+          }),
       Layer.mock(ConnectReachability.ConnectReachability)({}),
       Layer.mock(EnvironmentAuth.EnvironmentAuth)({}),
       Layer.mock(CliTokenManager.CloudCliTokenManager)({}),
@@ -304,18 +318,31 @@ it.effect("unlinks on startup and refuses to link when the policy turns Connect 
     );
     yield* Effect.gen(function* () {
       const link = yield* CloudLink.CloudLink;
-      assert.isFalse(stored.has(CLOUD_LINKED_USER_ID));
+      const secrets = yield* ServerSecretStore.ServerSecretStore;
+      assert.isFalse(yield* readAgentActivityPublishingActive(secrets));
+      assert.deepEqual(yield* secrets.get(CLOUD_LINKED_USER_ID), Option.none());
+      assert.deepEqual(yield* secrets.get("session-signing-key"), Option.some(encode("session")));
+      assert.equal(stored.has(CLOUD_LINKED_USER_ID), preserve);
+      assert.equal(stored.has(RELAY_ENVIRONMENT_CREDENTIAL_SECRET), preserve);
+      if (preserve) {
+        yield* secrets.set(RELAY_URL_SECRET, encode("changed")).pipe(Effect.flip);
+        assert.deepEqual(stored.get(RELAY_URL_SECRET), encode("https://relay.test"));
+      }
       assert.deepEqual(appliedConfigs, [null]);
 
       const applyError = yield* link.applyRelayConfig({} as never).pipe(Effect.flip);
       const mintError = yield* link.mintCredential({} as never).pipe(Effect.flip);
-      assert.equal(applyError.message, "Example Corp's policy does not allow T3 Connect.");
+      assert.equal(
+        applyError.message,
+        `${preserve ? "Jover" : "Example Corp"}'s policy does not allow T3 Connect.`,
+      );
       assert.equal(mintError._tag, "ManagedPolicyRefusedError");
     }).pipe(
       Effect.provide(
         CloudLink.layer.pipe(
           // These tests never sign proofs; the mocked secret store cannot create a key pair.
           Layer.provide(Layer.mock(EnvironmentKeys.EnvironmentSigningKey)({ publicKey: "" })),
+          Layer.provideMerge(JoverConnect.layer),
           Layer.provide(layerDependencies),
         ),
       ),

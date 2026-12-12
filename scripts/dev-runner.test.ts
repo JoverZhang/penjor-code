@@ -331,7 +331,6 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
       );
 
       const spawnedHome = (input: {
-        readonly macDesktop?: boolean;
         readonly t3Home: string | undefined;
         readonly cwd: string;
         readonly ambientHome: string | undefined;
@@ -350,13 +349,9 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
             }),
           );
 
-          yield* runDevRunnerWithInput({
-            ...devServerInput,
-            mode: input.macDesktop ? "dev:desktop" : devServerInput.mode,
-            t3Home: input.t3Home,
-          }).pipe(
+          yield* runDevRunnerWithInput({ ...devServerInput, t3Home: input.t3Home }).pipe(
             Effect.provide(Layer.mergeAll(emptyConfigLayer, netServiceLayer, spawnerLayer)),
-            Effect.provideService(HostProcess.Platform, input.macDesktop ? "darwin" : "linux"),
+            Effect.provideService(HostProcess.Platform, "linux"),
             Effect.provideService(HostProcess.WorkingDirectory, input.cwd),
             // No ~/.t3 here, so these runs never seed from this machine's install.
             Effect.provideService(HostProcess.HomeDirectory, NodePath.join(input.cwd, "home")),
@@ -368,24 +363,6 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
 
           return captured?.T3CODE_HOME;
         });
-
-      it.effect("keeps Mac desktop development off an inherited daily home", () =>
-        Effect.gen(function* () {
-          const root = yield* makeWorktree;
-          NodeFS.unlinkSync(NodePath.join(root, ".git"));
-          const input = {
-            macDesktop: true,
-            cwd: root,
-            ambientHome: NodePath.join(root, "home", ".t3-jover", "daily"),
-          };
-          const lab = NodePath.join(root, "lab");
-          assert.equal(
-            yield* spawnedHome({ ...input, t3Home: undefined }),
-            NodePath.join(root, "home", ".t3-jover-dev"),
-          );
-          assert.equal(yield* spawnedHome({ ...input, t3Home: lab }), lab);
-        }).pipe(Effect.scoped),
-      );
 
       it.effect("prefers the worktree .t3 over an ambient T3CODE_HOME", () =>
         Effect.gen(function* () {
@@ -408,7 +385,7 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
           NodeFS.mkdirSync(path.join(home, ".t3", "userdata"), { recursive: true });
           NodeFS.writeFileSync(path.join(home, ".t3", "userdata", "statev2.sqlite"), "");
 
-          const spawnedArgs = (seed: boolean | undefined, macDesktop = false) =>
+          const spawnedArgs = (seed: boolean | undefined) =>
             Effect.gen(function* () {
               const spawned: Array<ReadonlyArray<string>> = [];
               const spawnerLayer = Layer.succeed(
@@ -420,14 +397,9 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
                   return Effect.succeed(mockProcess(0));
                 }),
               );
-              yield* runDevRunnerWithInput({
-                ...devServerInput,
-                mode: macDesktop ? "dev:desktop" : devServerInput.mode,
-                t3Home: undefined,
-                seed,
-              }).pipe(
+              yield* runDevRunnerWithInput({ ...devServerInput, t3Home: undefined, seed }).pipe(
                 Effect.provide(Layer.mergeAll(emptyConfigLayer, netServiceLayer, spawnerLayer)),
-                Effect.provideService(HostProcess.Platform, macDesktop ? "darwin" : "linux"),
+                Effect.provideService(HostProcess.Platform, "linux"),
                 Effect.provideService(HostProcess.WorkingDirectory, root),
                 Effect.provideService(HostProcess.HomeDirectory, home),
                 Effect.provideService(HostProcess.Environment, {}),
@@ -440,7 +412,6 @@ it.layer(NodeServices.layer)("dev-runner", (it) => {
             });
 
           assert.deepStrictEqual(yield* spawnedArgs(false), []);
-          assert.deepStrictEqual(yield* spawnedArgs(undefined, true), []);
           const [seedArgs] = yield* spawnedArgs(undefined);
           assert.includeMembers([...(seedArgs ?? [])], ["--base-dir", path.join(root, ".t3")]);
 

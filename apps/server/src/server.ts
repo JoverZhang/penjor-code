@@ -216,6 +216,7 @@ import * as CloudHttp from "./cloud/http.ts";
 import * as GuestHttp from "./guest/http.ts";
 import * as LinkThreadHttp from "./peer/linkThreadHttp.ts";
 import * as CloudLink from "./cloud/CloudLink.ts";
+import * as JoverConnect from "./cloud/JoverConnect.ts";
 import * as HostEnrollment from "./cloud/HostEnrollment.ts";
 import * as ConnectReachability from "./cloud/ConnectReachability.ts";
 import { pendingServiceUpdateExists } from "./cloud/updateHandoff.ts";
@@ -312,6 +313,10 @@ const layerProviderEventLoggers = Layer.effect(
 );
 
 const layerPtyAdapter = NodePtyAdapter.layer;
+
+const layerServerSecrets = JoverConnect.layer.pipe(
+  Layer.provide(Layer.merge(ServerSecretStore.layer, ManagedPolicy.layer)),
+);
 
 const layerServerSettings = ServerSettings.layer.pipe(
   Layer.provide(ServerSecretStore.layer),
@@ -633,7 +638,7 @@ const layerAuth = EnvironmentAuth.layer.pipe(
 const layerCloudManagedEndpointRuntime = Layer.mergeAll(
   layerRelayClient,
   CloudManagedEndpointRuntime.layer.pipe(
-    Layer.provide(ServerSecretStore.layer),
+    Layer.provide(layerServerSecrets),
     Layer.provide(layerRelayClient),
     Layer.provide(
       Layer.unwrap(
@@ -902,11 +907,11 @@ const layerRuntimeCoreDependencies = layerRuntimeCoreDependenciesBase.pipe(
   Layer.provideMerge(
     Layer.mergeAll(AssetSigner.layer, EnvironmentKeys.layer, WorkspacePreviewRevisions.layer),
   ),
-  Layer.provideMerge(ServerSecretStore.layer),
+  Layer.provideMerge(layerServerSecrets),
   Layer.provideMerge(
     Layer.mergeAll(
       CloudCliTokenManager.layer.pipe(
-        Layer.provide(ServerSecretStore.layer),
+        Layer.provide(layerServerSecrets),
         Layer.provide(layerExternalLauncher),
       ),
       layerCloudManagedEndpointRuntime,

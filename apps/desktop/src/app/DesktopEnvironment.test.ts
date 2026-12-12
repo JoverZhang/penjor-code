@@ -66,10 +66,22 @@ describe("DesktopEnvironment", () => {
         {},
         { VITE_DEV_SERVER_URL: "http://localhost:5173" },
       );
-      const production = yield* makeEnvironment();
+      const packaged = { isPackaged: true };
+      const production = yield* makeEnvironment({
+        ...packaged,
+        appVersion: "0.1.16-jover.20261212.1",
+      });
+      const nightly = yield* makeEnvironment({
+        ...packaged,
+        appVersion: "0.1.16-nightly.20261212.6106",
+      });
 
-      assert.equal(development.stateDir, "/Users/alice/.t3-jover-dev/dev");
-      assert.equal(production.stateDir, "/Users/alice/.t3-jover/daily/userdata");
+      assert.equal(development.stateDir, "/Users/alice/.t3/dev");
+      assert.equal(production.stateDir, "/Users/alice/.t3/userdata");
+      assert.equal(production.baseDir, nightly.baseDir);
+      assert.equal(production.stateDir, nightly.stateDir);
+      assert.equal(production.desktopSettingsPath, nightly.desktopSettingsPath);
+      assert.equal(production.clientSettingsPath, nightly.clientSettingsPath);
       const custom = yield* makeEnvironment({}, { T3CODE_HOME: "/tmp/lab" });
       assert.equal(custom.stateDir, "/tmp/lab/userdata");
     }),

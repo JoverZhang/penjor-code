@@ -161,15 +161,7 @@ const make = Effect.fn("desktop.environment.make")(function* (
   const baseDir = resolveDesktopBaseDir({
     homeDirectory,
     joinPath: path.join,
-    t3Home: Option.orElse(config.t3Home, () =>
-      input.platform === "darwin"
-        ? Option.some(
-            isDevelopment
-              ? path.join(homeDirectory, ".t3-jover-dev")
-              : path.join(homeDirectory, ".t3-jover", "daily"),
-          )
-        : Option.none(),
-    ),
+    t3Home: config.t3Home,
   });
   const rootDir = path.resolve(input.dirname, "../../..");
   const appRoot = input.isPackaged ? input.appPath : rootDir;

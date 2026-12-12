@@ -154,9 +154,9 @@ describe("DesktopAppIdentity", () => {
         const identity = yield* DesktopAppIdentity.DesktopAppIdentity;
         const userDataPath = yield* identity.resolveUserDataPath;
 
-        assert.equal(userDataPath, "/Users/alice/Library/Application Support/t3code-jover");
+        assert.equal(userDataPath, "/Users/alice/Library/Application Support/t3code-v2");
       }),
-      { legacyPathExists: true },
+      { legacyPathExists: true, environment: { appVersion: "0.1.16-jover.20261212.1" } },
     ),
   );
 

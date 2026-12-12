@@ -70,8 +70,17 @@ jobs:
       - uses: ./.github/actions/setup-ci-deps
         with:
           save-pnpm-store: "false"
-      - name: Test SSH ownership and extension migrations on Linux
-        run: vp test run packages/ssh/src/tunnel.test.ts packages/ssh/src/command.test.ts apps/server/src/persistence/Migrations.test.ts
+      - name: Test shared data, SSH ownership and extension migrations
+        run: >-
+          vp test run
+          packages/ssh/src/tunnel.test.ts packages/ssh/src/command.test.ts
+          apps/server/src/persistence/Migrations.test.ts
+          apps/server/src/cloud/CloudLink.test.ts apps/server/src/policy/ManagedPolicy.test.ts
+          apps/desktop/src/app/DesktopEnvironment.test.ts
+          apps/desktop/src/app/DesktopAppIdentity.test.ts
+          apps/desktop/src/app/DesktopClerk.test.ts
+          apps/desktop/src/app/DesktopConnectionCatalogStore.test.ts
+          scripts/dev-runner.test.ts
       - name: Build server, web client and native monitor
         if: env.BUILD_LINUX == 'true'
         run: |

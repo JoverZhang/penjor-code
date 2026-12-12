@@ -500,20 +500,25 @@ export const make = Effect.gen(function* () {
     },
   );
 
-  const keepUnreadableCatalog = readDocument(fileSystem, catalogPath).pipe(
-    Effect.flatMap(Option.match({ onNone: () => Effect.succeedNone, onSome: decryptDocument })),
-    Effect.flatMap(
-      Option.match({
-        onNone: () => Effect.void,
-        onSome: (catalog) =>
-          decodeRuntimeConnectionCatalogDocumentJson(catalog).pipe(Effect.asVoid),
-      }),
-    ),
+  // A different macOS signing identity may be unable to use Nightly's Keychain item.
+  // A backup alone would still leave Nightly with an unreadable replacement on rollback.
+  const sharedMacCatalog =
+    environment.platform === "darwin" && environment.branding.stageLabel === "Jover";
+  const handleUnreadable = () =>
+    sharedMacCatalog ? Effect.succeed(false) : keepUnreadableCatalogFile.pipe(Effect.as(true));
+  const canReplaceCatalog = Effect.gen(function* () {
+    const snapshot = yield* readDocument(fileSystem, catalogPath);
+    if (Option.isNone(snapshot)) return true;
+    const decrypted = yield* decryptDocument(snapshot.value);
+    if (Option.isNone(decrypted)) return !sharedMacCatalog;
+    yield* decodeRuntimeConnectionCatalogDocumentJson(decrypted.value);
+    return true;
+  }).pipe(
     Effect.catchTags({
-      DesktopConnectionCatalogStoreReadError: () => keepUnreadableCatalogFile,
-      DesktopConnectionCatalogStoreDocumentDecodeError: () => keepUnreadableCatalogFile,
-      DesktopConnectionCatalogStoreDecodeError: () => keepUnreadableCatalogFile,
-      SchemaError: () => keepUnreadableCatalogFile,
+      DesktopConnectionCatalogStoreReadError: handleUnreadable,
+      DesktopConnectionCatalogStoreDocumentDecodeError: handleUnreadable,
+      DesktopConnectionCatalogStoreDecodeError: handleUnreadable,
+      SchemaError: handleUnreadable,
     }),
   );
 
@@ -573,7 +578,12 @@ export const make = Effect.gen(function* () {
       if (!(yield* encryptionAvailable)) {
         return false;
       }
-      yield* keepUnreadableCatalog;
+      if (!(yield* canReplaceCatalog)) {
+        yield* Effect.logWarning(
+          "Cannot read the shared connection catalog. Leaving it unchanged.",
+        );
+        return false;
+      }
       yield* writeCatalog(catalog);
       return true;
     }),
