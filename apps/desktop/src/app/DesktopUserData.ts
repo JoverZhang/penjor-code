@@ -39,6 +39,13 @@ export const resolveUserDataPath = Effect.fn("desktop.userData.resolveUserDataPa
   }) {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
+    // Never import the upstream profile, including the legacy development profile.
+    if (input.platform === "darwin") {
+      return path.join(
+        input.appDataDirectory,
+        input.isDevelopment ? "t3code-jover-dev" : "t3code-jover",
+      );
+    }
     const names = input.isDevelopment
       ? { current: "t3code-dev", legacy: "T3 Code (Dev)" }
       : { current: "t3code-v2", legacy: "T3 Code (Alpha)" };
