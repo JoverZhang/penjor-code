@@ -6,8 +6,9 @@ A managed policy lets an administrator set defaults, lock settings, and restrict
 
 Without a machine policy, this fork uses the built-in Jover policy. It turns off product telemetry,
 T3 Connect, agent feedback, automatic provider update checks and app updates. Authenticated direct
-pairing remains available. Start with a separate data directory. Disabling Connect unlinks any
-existing Connect registration in that directory.
+pairing remains available. Connecting to an existing official Linux server leaves its policy in
+effect. Before replacing that server with a Jover build, back up the shared home and check its
+Connect registration. Disabling Connect unlinks any existing registration in that directory.
 
 An installed policy takes precedence in full. Check `t3 policy show` before switching to a new machine
 or data directory. Model providers, configured observability exporters and other external tools have

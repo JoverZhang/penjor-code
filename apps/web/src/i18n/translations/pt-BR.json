@@ -23430,9 +23430,10 @@
   "f706aecb14cff5d5": ["Entrada: ", ["tokens"], ", ", ["cached"], " em cache"],
   "4dfea773d58f15a8": ["Entrada: ", ["tokens"]],
   "a9de1f058a7e1f55": ["Saída: ", ["tokens"]],
-  "6c15be6585fd9c39": "Usar a versão instalada no computador",
+  "f404b7390573c133": "Reutilizar o serviço t3 remoto",
   "eaac52047125dd4c": "Versão remota do t3",
-  "2543c09facadec70": "Fixe uma versão para usar um diretório de teste separado.",
+  "d1ee793ce304bd01": "Deixe em branco para manter a versão atual. Fixar uma versão não substitui um serviço em execução.",
+  "9fbd1d3fdec8fe69": "Serviço compartilhado",
   "7c1c93a8467e932e": ["Destino ", ["version"]],
   "0a29d678f3b2be3a": ["Em execução ", ["version"]]
 }

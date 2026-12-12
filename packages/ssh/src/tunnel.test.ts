@@ -34,6 +34,7 @@ import * as SshAuth from "./auth.ts";
 import { remoteStateKey } from "./command.ts";
 import { SshCommandError, SshPasswordPromptError, SshReadinessError } from "./errors.ts";
 import * as SshTunnel from "./tunnel.ts";
+import { sharedHomeProbe } from "./sharedHome.ts";
 
 const isSshCommandError = Schema.is(SshCommandError);
 
@@ -112,29 +113,164 @@ const launchStateKey = (command: ChildProcess.Command) =>
 describe("ssh tunnel scripts", () => {
   const jover = "0.1.16-jover.20261212.1";
   const nightly = "0.1.16-nightly.20261212.6093";
-  const base = { joverProfile: "daily", archiveVersion: jover } as const;
+  const base = { joverProfile: "daily", archiveVersion: nightly } as const;
 
-  it("keeps daily, pinned builds and upstream reproductions in different homes", () => {
-    for (const [pin, suffix, source] of [
-      [undefined, "daily", "JoverZhang"],
-      [jover, "lab/" + jover, "JoverZhang"],
-      [nightly, "repro/" + nightly, "pingdotgg"],
+  it("keeps the same upstream home across desktop versions and isolates development", () => {
+    for (const [profile, pin, home, source] of [
+      ["daily", undefined, ".t3", "pingdotgg"],
+      ["daily", jover, ".t3", "JoverZhang"],
+      ["daily", nightly, ".t3", "pingdotgg"],
+      ["dev", jover, ".t3-jover/lab/" + jover, "JoverZhang"],
+      ["dev", nightly, ".t3-jover/repro/" + nightly, "pingdotgg"],
     ] as const) {
-      const runner = SshTunnel.selectRemoteRunner(base, pin);
+      const runner = SshTunnel.selectRemoteRunner({ ...base, joverProfile: profile }, pin);
       const script = SshTunnel.buildRemoteLaunchScript(runner);
-      assert.equal(runner.archiveVersion, pin ?? jover);
+      assert.equal(runner.archiveVersion, pin ?? nightly);
       assert.include(script, `https://github.com/${source}/t3code/releases/download`);
-      assert.include(script, `DEFAULT_SERVER_HOME="$HOME/.t3-jover/${suffix}"`);
-      assert.notInclude(script, "$HOME/.t3/");
+      assert.include(script, `DEFAULT_SERVER_HOME="$HOME/${home}"`);
+      if (profile === "dev") assert.notInclude(script, "$HOME/.t3/");
       assert.notInclude(script, "@@T3_");
       assert.equal(NodeChildProcess.spawnSync("sh", ["-n"], { input: script }).status, 0);
     }
     for (const pin of ["latest", "../nightly", "1.2.3", "v" + nightly, jover + "+other"]) {
       assert.throws(() => SshTunnel.selectRemoteRunner(base, pin));
     }
-    assert.throws(() => SshTunnel.selectRemoteRunner({ ...base, archiveVersion: nightly }));
+    assert.throws(() => SshTunnel.selectRemoteRunner({ ...base, archiveVersion: jover }));
     assert.throws(() => SshTunnel.selectRemoteRunner({ ...base, joverProfile: "dev" }));
   });
+
+  it.live.skipIf(HostProcess.Platform.defaultValue() === "win32")(
+    "borrows an upstream service without a download, launcher write or remote stop",
+    () =>
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const home = yield* fs.makeTempDirectoryScoped({ prefix: "t3-shared-" });
+        const version = "0.1.16-nightly.20261211.6081";
+        const cli = `${home}/.t3/runtime/versions/${version}`;
+        const userdata = `${home}/.t3/userdata`;
+        yield* fs.makeDirectory(cli, { recursive: true });
+        yield* fs.makeDirectory(userdata, { recursive: true });
+        yield* fs.writeFileString(
+          `${userdata}/server-runtime.json`,
+          JSON.stringify({ serverVersion: version }),
+        );
+        yield* fs.writeFileString(
+          `${cli}/t3`,
+          `#!/bin/sh
+case "$1" in
+  --version) echo "t3 v${version}" ;;
+  __ssh-helper) echo "${process.pid} 3773 127.0.0.1" ;;
+  auth) [ "$5" = "$HOME/.t3" ] || exit 1; echo '{"credential":"fixture"}' ;;
+  *) exit 1 ;;
+esac
+`,
+          { mode: 0o700 },
+        );
+        const real = yield* ChildProcessSpawner.ChildProcessSpawner;
+        let commands = 0;
+        let closed = 0;
+        const spawner = ChildProcessSpawner.make((command) => {
+          if (command._tag !== "StandardCommand" || command.command !== "ssh")
+            return real.spawn(command);
+          if (command.args.includes("-G")) return Effect.succeed(makeSuccessfulProcess(""));
+          if (command.args.includes("-N"))
+            return Effect.succeed(
+              makeRunningProcess(() => {
+                closed++;
+              }),
+            );
+          commands++;
+          return real.spawn(
+            ChildProcess.make("sh", ["-s"], {
+              ...command.options,
+              env: { HOME: home, PATH: "/usr/bin:/bin" },
+              extendEnv: false,
+            }),
+          );
+        });
+        const layer = Layer.mergeAll(
+          NodeServices.layer,
+          NodeCrypto.layer,
+          Layer.succeed(ChildProcessSpawner.ChildProcessSpawner, spawner),
+          Layer.succeed(
+            HttpClient.HttpClient,
+            HttpClient.make((request) =>
+              Effect.succeed(
+                HttpClientResponse.fromWeb(
+                  request,
+                  Response.json({
+                    environmentId: "original",
+                    serverVersion: version,
+                    orchestrationProtocolVersion: ORCHESTRATION_PROTOCOL_VERSION,
+                  }),
+                ),
+              ),
+            ),
+          ),
+          Layer.succeed(NetService.NetService, testNetService),
+          SshAuth.SshPasswordPrompt.disabledLayer,
+          SshTunnel.SshEnvironmentManager.layer({ resolveCliRunner: Effect.succeed(base) }),
+        );
+        yield* Effect.gen(function* () {
+          const manager = yield* SshTunnel.SshEnvironmentManager;
+          const target = { alias: "devbox", hostname: "devbox", username: null, port: null };
+          const denied = yield* Effect.flip(
+            manager.ensureEnvironment({ ...target, pinnedVersion: nightly }),
+          );
+          assert.include(denied.message, "left running");
+          const connected = yield* manager.ensureEnvironment(target, { issuePairingToken: true });
+          assert.equal(connected.remoteServerKind, "external");
+          assert.equal(connected.pairingToken, "fixture");
+          yield* manager.disconnectEnvironment(target);
+          yield* manager.ensureEnvironment(target);
+          yield* manager.closeAllTunnels;
+        }).pipe(Effect.provide(layer), Effect.scoped);
+        assert.equal(commands, 4, "only three probes and one pairing request may reach the host");
+        assert.equal(closed, 2);
+        assert.isFalse(yield* fs.exists(`${home}/.t3/ssh-launch`));
+        assert.isFalse(yield* fs.exists(`${home}/.t3-jover`));
+      }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+  );
+
+  it.skipIf(HostProcess.Platform.defaultValue() === "win32")(
+    "a cold start never guesses a release for an existing database",
+    () => {
+      const home = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-previous-"));
+      try {
+        const run = () =>
+          NodeChildProcess.spawnSync("sh", ["-s"], {
+            input: sharedHomeProbe("", false),
+            env: { HOME: home, PATH: "/usr/bin:/bin" },
+            encoding: "utf8",
+          });
+        assert.equal(run().stdout.trim(), '{"previousVersion":null}');
+        const state = NodePath.join(home, ".t3", "userdata");
+        NodeFS.mkdirSync(state, { recursive: true });
+        NodeFS.writeFileSync(NodePath.join(state, "statev2.sqlite"), "");
+        assert.notEqual(run().status, 0);
+        const record = (name: string, version: string) => {
+          const dir = NodePath.join(home, ".t3", "ssh-launch", name);
+          NodeFS.mkdirSync(dir, { recursive: true });
+          NodeFS.writeFileSync(
+            NodePath.join(dir, "run-t3.sh"),
+            `T3_ARCHIVE_VERSION='${version}'\n`,
+          );
+        };
+        record("official", nightly);
+        assert.notEqual(run().status, 0);
+        const cached = NodePath.join(home, ".t3", "runtime", "versions", nightly);
+        NodeFS.mkdirSync(cached, { recursive: true });
+        NodeFS.writeFileSync(NodePath.join(cached, "t3"), `#!/bin/sh\necho "t3 v${nightly}"\n`, {
+          mode: 0o700,
+        });
+        assert.equal(run().stdout.trim(), JSON.stringify({ previousVersion: nightly }));
+        record("other", jover);
+        assert.notEqual(run().status, 0);
+      } finally {
+        NodeFS.rmSync(home, { recursive: true, force: true });
+      }
+    },
+  );
 
   it.effect("checks the live version and protocol before using credentials", () =>
     Effect.gen(function* () {
@@ -204,7 +340,12 @@ describe("ssh tunnel scripts", () => {
         NodePath.join(root, "SHA256SUMS"),
         `${fault === "Checksum mismatch" ? "0".repeat(64) : digest}  ${filename}\n`,
       );
-      script("runner", SshTunnel.buildRemoteT3RunnerScript(SshTunnel.selectRemoteRunner(base)));
+      script(
+        "runner",
+        SshTunnel.buildRemoteT3RunnerScript(
+          SshTunnel.selectRemoteRunner({ ...base, joverProfile: "dev" }, jover),
+        ),
+      );
       const run = () =>
         NodeChildProcess.spawnSync("sh", [NodePath.join(bin, "runner"), "--version"], {
           env: { HOME: root, PATH: bin + ":/usr/bin:/bin" },
@@ -214,7 +355,8 @@ describe("ssh tunnel scripts", () => {
       const installed = NodePath.join(
         root,
         ".t3-jover",
-        "daily",
+        "lab",
+        jover,
         "runtime",
         "versions",
         "linux-" + asset,

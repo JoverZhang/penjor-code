@@ -23122,9 +23122,10 @@
   "f706aecb14cff5d5": ["Input: ", ["tokens"], ", ", ["cached"], " cached"],
   "4dfea773d58f15a8": ["Input: ", ["tokens"]],
   "a9de1f058a7e1f55": ["Output: ", ["tokens"]],
-  "6c15be6585fd9c39": "Follow the installed desktop version",
+  "f404b7390573c133": "Reuse the remote t3 service",
   "eaac52047125dd4c": "Remote t3 version",
-  "2543c09facadec70": "Pin a release to use a separate test directory.",
+  "d1ee793ce304bd01": "Leave blank to keep the current version. A pin never replaces a running service.",
+  "9fbd1d3fdec8fe69": "Shared service",
   "7c1c93a8467e932e": ["Target ", ["version"]],
   "0a29d678f3b2be3a": ["Running ", ["version"]]
 }

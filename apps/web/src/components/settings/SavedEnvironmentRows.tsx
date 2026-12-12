@@ -204,8 +204,8 @@ export function SavedBackendListRow({
   const { copyToClipboard: copyMcpUrl } = useCopyMcpUrl();
   const ssh = Option.getOrNull(environment.entry.profile);
   const sshVersion =
-    ssh?._tag === "SshConnectionProfile" ? (ssh.target.pinnedVersion ?? APP_VERSION) : null;
-  // SSH releases are installed by the desktop. An upstream self-update would break the pin.
+    ssh?._tag === "SshConnectionProfile" ? (ssh.target.pinnedVersion ?? gt`Shared service`) : null;
+  // A shared SSH host can run a compatible release independently of this desktop.
   const versionMismatch = sshVersion
     ? null
     : resolveServerConfigVersionMismatch(environment.serverConfig, messages);

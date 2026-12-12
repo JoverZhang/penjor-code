@@ -546,7 +546,7 @@ export function AddEnvironmentDialog({
               value={sshVersion}
               onChange={(event) => setSshVersion(event.target.value)}
               onKeyDown={handleSavedBackendSshFieldKeyDown}
-              placeholder={gt`Follow the installed desktop version`}
+              placeholder={gt`Reuse the remote t3 service`}
               disabled={isAddingSavedBackend}
               aria-invalid={invalidPin}
               spellCheck={false}
@@ -557,7 +557,9 @@ export function AddEnvironmentDialog({
                 invalidPin ? "text-destructive" : "text-muted-foreground",
               )}
             >
-              <T>Pin a release to use a separate test directory.</T>
+              <T>
+                Leave blank to keep the current version. A pin never replaces a running service.
+              </T>
               <span className="mt-1 block font-mono">
                 0.1.16-jover.20261212.2 / 0.1.16-nightly.20261212.6106
               </span>

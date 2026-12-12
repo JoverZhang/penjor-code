@@ -23529,9 +23529,10 @@
   "f706aecb14cff5d5": ["Entrée : ", ["tokens"], ", ", ["cached"], " en cache"],
   "4dfea773d58f15a8": ["Entrée : ", ["tokens"]],
   "a9de1f058a7e1f55": ["Sortie : ", ["tokens"]],
-  "6c15be6585fd9c39": "Suivre la version installée sur le bureau",
+  "f404b7390573c133": "Réutiliser le service t3 distant",
   "eaac52047125dd4c": "Version distante de t3",
-  "2543c09facadec70": "Épinglez une version pour utiliser un répertoire de test distinct.",
+  "d1ee793ce304bd01": "Laissez ce champ vide pour conserver la version actuelle. Choisir une version ne remplace pas un service en cours d’exécution.",
+  "9fbd1d3fdec8fe69": "Service partagé",
   "7c1c93a8467e932e": ["Cible ", ["version"]],
   "0a29d678f3b2be3a": ["En cours ", ["version"]]
 }

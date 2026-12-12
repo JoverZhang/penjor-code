@@ -129,7 +129,7 @@ describe("AddEnvironmentDialog", () => {
     using _bridge = setup();
     await using _screen = await render(<Owner />);
     await openDialogOnSsh();
-    const version = page.getByPlaceholder("Follow the installed desktop version");
+    const version = page.getByPlaceholder("Reuse the remote t3 service");
     await userEvent.fill(version, "nightly");
     await userEvent.fill(page.getByPlaceholder("Search hosts or type devbox"), "devbox");
     const add = page.getByRole("dialog").getByRole("button", { name: "Add environment" });

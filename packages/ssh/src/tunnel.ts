@@ -34,6 +34,7 @@ import { HttpClient, HttpClientRequest } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import * as SshAuth from "./auth.ts";
+import { SharedHome, type SharedServer, sharedHomePairing, sharedHomeProbe } from "./sharedHome.ts";
 import {
   baseSshArgs,
   buildSshHostSpecEffect,
@@ -134,25 +135,26 @@ export function selectRemoteRunner(
   const version = pinnedVersion ?? base.archiveVersion;
   if (
     !isPinnedVersion(version) ||
-    (pinnedVersion === undefined && (!version.includes("-jover.") || base.joverProfile === "dev"))
+    (pinnedVersion === undefined &&
+      (base.joverProfile !== "daily" || !version.includes("-nightly.")))
   ) {
     throw new SshInvalidTargetError({
       message:
-        "Select an exact Jover or Nightly release for SSH. Only a packaged Jover build can follow the desktop version.",
+        "Select an exact Jover or Nightly release for development. Packaged builds require a published Nightly baseline.",
     });
   }
   const official = version.includes("-nightly.");
   return {
     archiveVersion: version,
-    joverProfile: official ? "repro" : pinnedVersion === undefined ? "daily" : "lab",
+    joverProfile: base.joverProfile === "daily" ? "daily" : official ? "repro" : "lab",
     releaseBaseUrl: official ? cliReleaseDownloadBaseUrl("").replace(/\/v$/u, "") : joverDownloads,
   };
 }
 
 function remoteHome(runner?: RemoteT3RunnerOptions) {
   const profile = runner?.joverProfile;
-  if (profile === undefined) return "$HOME/.t3";
-  if (profile === "daily" || profile === "dev") return `$HOME/.t3-jover/${profile}`;
+  if (profile === undefined || profile === "daily") return "$HOME/.t3";
+  if (profile === "dev") return "$HOME/.t3-jover/dev";
   const version = runner?.archiveVersion;
   if (!isPinnedVersion(version) || (profile !== "lab" && profile !== "repro")) {
     throw new SshInvalidTargetError({ message: "Invalid SSH release selection." });
@@ -167,6 +169,7 @@ export interface SshEnvironmentManagerOptions {
 }
 
 interface SshTunnelEntry {
+  readonly sharedServer?: SharedServer;
   readonly key: string;
   readonly target: DesktopSshEnvironmentTarget;
   readonly remotePort: number;
@@ -248,6 +251,7 @@ export interface SshEnvironmentManagerShape {
 
 const RemoteLaunchResult = Schema.Struct({
   remotePort: Schema.Number,
+  remotePid: Schema.optional(Schema.Int),
   remoteHost: Schema.optional(Schema.Literals(["127.0.0.1", "::1"])),
   serverKind: Schema.optional(Schema.Literals(["external", "managed"])),
 });
@@ -257,6 +261,7 @@ const RemotePairingResult = Schema.Struct({
 });
 
 const decodeRemoteLaunchResult = Schema.decodeEffect(fromLenientJson(RemoteLaunchResult));
+const decodeSharedHome = Schema.decodeEffect(fromLenientJson(SharedHome));
 const decodeRemotePairingResult = Schema.decodeEffect(fromLenientJson(RemotePairingResult));
 
 const decodeRemoteJsonOutput = <A, E>(
@@ -542,7 +547,7 @@ if [ -z "$T3_ARCHIVE_VERSION" ]; then
   exit 1
 fi
 T3_SYSTEM_EXECUTABLE=""
-if [ "@@T3_JOVER@@" = 0 ]; then T3_SYSTEM_EXECUTABLE="$(command -v t3 2>/dev/null || true)"; fi
+if [ "@@T3_JOVER@@" = 0 ] || [ "@@T3_SHARED@@" = 1 ]; then T3_SYSTEM_EXECUTABLE="$(command -v t3 2>/dev/null || true)"; fi
 if [ -n "$T3_SYSTEM_EXECUTABLE" ] && T3_SYSTEM_VERSION="$("$T3_SYSTEM_EXECUTABLE" --version 2>/dev/null)" && [ "$T3_SYSTEM_VERSION" = "t3 v$T3_ARCHIVE_VERSION" ]; then
   # A matching host-provided runtime supports platforms such as musl Linux,
   # where the portable release archive cannot run.
@@ -563,13 +568,16 @@ if [ "@@T3_JOVER@@" = 1 ]; then
     "Linux x86_64" | "Linux amd64") T3_PLATFORM_KEY="linux-x64" ;;
     *) echo "SSH releases require Linux x64 or an official Nightly on Linux arm64." >&2; exit 1 ;;
   esac
-  T3_VERSIONS="$T3_VERSIONS/$T3_PLATFORM_KEY"
+  if [ "@@T3_SHARED@@" = 0 ]; then T3_VERSIONS="$T3_VERSIONS/$T3_PLATFORM_KEY"; fi
 fi
 T3_RUNTIME_DIR="$T3_VERSIONS/$T3_ARCHIVE_VERSION"
 t3_runtime_ready() {
   [ -x "$T3_RUNTIME_DIR/t3" ] && [ "$(cat "$T3_RUNTIME_DIR/.install-complete" 2>/dev/null)" = "$T3_ARCHIVE_VERSION" ]
 }
 if ! t3_runtime_ready; then
+  if [ "@@T3_SHARED@@" = 1 ] && [ -e "$T3_RUNTIME_DIR" ]; then
+    echo "An incomplete t3 installation already exists. Check it before retrying." >&2; exit 1
+  fi
   mkdir -p "$T3_VERSIONS"
   T3_LOCK="$T3_VERSIONS/.$T3_ARCHIVE_VERSION.install.lock"
   # uutils mkdir can report success on EEXIST, so use shell noclobber.
@@ -664,8 +672,9 @@ if [ -n "\${T3_LOCK:-}" ]; then
   trap - EXIT
 fi
 if [ "@@T3_JOVER@@" = 1 ] && [ "$1" = "--version" ]; then
-  if [ ! -s "$T3_RUNTIME_DIR/.executable-sha256" ] ||
-     [ "$(sha256sum < "$T3_RUNTIME_DIR/t3")" != "$(cat "$T3_RUNTIME_DIR/.executable-sha256")" ] ||
+  # An upstream cache has a completion marker but no Jover digest.
+  if { { [ "@@T3_SHARED@@" = 0 ] || [ -e "$T3_RUNTIME_DIR/.executable-sha256" ]; } &&
+       { [ ! -s "$T3_RUNTIME_DIR/.executable-sha256" ] || [ "$(sha256sum < "$T3_RUNTIME_DIR/t3")" != "$(cat "$T3_RUNTIME_DIR/.executable-sha256")" ]; }; } ||
      [ "$("$T3_RUNTIME_DIR/t3" --version)" != "t3 v$T3_ARCHIVE_VERSION" ]; then
     echo "Cached t3 failed verification for $T3_ARCHIVE_VERSION." >&2; exit 1
   fi
@@ -1273,7 +1282,11 @@ REMOTE_HOST_FIELD=""
 if [ "$REMOTE_HOST" = "::1" ]; then
   REMOTE_HOST_FIELD='"remoteHost":"::1",'
 fi
-printf '{"remotePort":%s,%s"serverKind":"%s"}\\n' "$REMOTE_PORT" "$REMOTE_HOST_FIELD" "\${REMOTE_MANAGED:-managed}"
+if [ "@@T3_SHARED@@" = 1 ]; then
+  printf '{"remotePort":%s,"remotePid":%s,"serverKind":"external"}\\n' "$REMOTE_PORT" "$REMOTE_PID"
+else
+  printf '{"remotePort":%s,%s"serverKind":"%s"}\\n' "$REMOTE_PORT" "$REMOTE_HOST_FIELD" "\${REMOTE_MANAGED:-managed}"
+fi
 `;
 
 const REMOTE_PAIRING_SCRIPT = `set -eu
@@ -1378,11 +1391,12 @@ function profileTokens(input?: RemoteT3RunnerOptions) {
   const home = remoteHome(input);
   return {
     T3_HOME: home,
+    T3_SHARED: input?.joverProfile === "daily" ? "1" : "0",
     T3_JOVER: input?.joverProfile ? "1" : "0",
     T3_PROFILE_ENV: input?.joverProfile
       ? `export T3CODE_HOME="${home}" DO_NOT_TRACK=1 T3CODE_TELEMETRY_ENABLED=false T3CODE_DISABLE_AUTO_UPDATE=true
 unset T3_SERVICE_LAUNCHER_CONTEXT T3_BOOT_SERVICE_UNIT T3CODE_DEV_MANAGED_POLICY_PATH
-for dir in "$HOME/.t3-jover" "${home.slice(0, home.lastIndexOf("/"))}" "$T3CODE_HOME" "$T3CODE_HOME/ssh-launch" "$T3CODE_HOME/runtime" "$T3CODE_HOME/userdata"; do
+for dir in ${input.joverProfile === "daily" ? "" : `"$HOME/.t3-jover" "${home.slice(0, home.lastIndexOf("/"))}" "$T3CODE_HOME"`} "$T3CODE_HOME/ssh-launch" "$T3CODE_HOME/runtime" "$T3CODE_HOME/userdata"; do
   if [ -L "$dir" ]; then echo "Refusing a symlink in the jover data path." >&2; exit 1; fi
 done`
       : "",
@@ -1508,21 +1522,69 @@ export const launchOrReuseRemoteServer = Effect.fn("ssh/tunnel.launchOrReuseRemo
       readonly remotePort: number;
       readonly remoteHost: "127.0.0.1" | "::1";
       readonly remoteServerKind: "external" | "managed" | null;
+      readonly sharedServer?: SharedServer;
     },
     SshCommandError | SshInvalidTargetError | SshLaunchError,
     ChildProcessSpawner.ChildProcessSpawner | Digest.Digest | FileSystem.FileSystem | Path.Path
   > {
-    const stateKey = yield* remoteStateKey(target);
+    const shared = runner?.joverProfile === "daily";
+    const key = yield* remoteStateKey(target);
+    // A cold start can write a runner, but must never overwrite the official desktop's record.
+    const stateKey = shared ? `jover-${key}` : key;
+    let selected = runner;
+    if (shared) {
+      const probe = yield* runSshCommand(target, {
+        remoteCommandArgs: remoteLoginShellArgs(),
+        stdin: sharedHomeProbe(
+          REMOTE_MANAGED_SERVER_RUNNING_SCRIPT,
+          target.pinnedVersion !== undefined,
+        ),
+        ...input,
+      });
+      const home = yield* decodeRemoteJsonOutput(probe.stdout, decodeSharedHome).pipe(
+        Effect.mapError(
+          (cause) =>
+            new SshLaunchError({
+              message: "Cannot identify the existing t3 service. Its data was left in place.",
+              stdout: "",
+              cause,
+            }),
+        ),
+      );
+      if ("pid" in home) {
+        if (home.pid <= 0 || home.port <= 0 || home.port > 65535) {
+          return yield* new SshLaunchError({
+            message: "Invalid remote t3 runtime record.",
+            stdout: "",
+          });
+        }
+        if (target.pinnedVersion !== undefined && target.pinnedVersion !== home.version) {
+          return yield* new SshLaunchError({
+            message: `Requested t3 ${target.pinnedVersion}, but ${home.version} is running. It was left running. Clear the version to connect to it.`,
+            stdout: "",
+          });
+        }
+        return {
+          sharedServer: home,
+          remotePort: home.port,
+          remoteHost: home.host,
+          remoteServerKind: "external" as const,
+        };
+      }
+      if (home.previousVersion !== null) {
+        selected = selectRemoteRunner(runner, home.previousVersion);
+      }
+    }
     const validId = validLauncherId(launcherId);
     const launchArgs = validId === null ? stateKey : `${stateKey} ${validId}`;
     yield* Effect.logInfo("ssh.remoteServer.launch.start", {
       ...sshTargetLogFields(target),
-      ...sshRunnerLogFields(runner),
+      ...sshRunnerLogFields(selected),
       stateKey,
     });
     const result = yield* runSshCommand(target, {
       remoteCommandArgs: remoteLoginShellArgs(launchArgs),
-      stdin: buildRemoteLaunchScript(runner),
+      stdin: buildRemoteLaunchScript(selected),
       timeoutMs: isNodeScriptRunner(runner)
         ? REMOTE_LAUNCH_TIMEOUT_MS
         : REMOTE_ARCHIVE_LAUNCH_TIMEOUT_MS,
@@ -1552,6 +1614,21 @@ export const launchOrReuseRemoteServer = Effect.fn("ssh/tunnel.launchOrReuseRemo
         stdout: result.stdout,
       });
     }
+    const sharedServer =
+      shared && selected?.archiveVersion && parsed.remotePid
+        ? {
+            pid: parsed.remotePid,
+            port: parsed.remotePort,
+            host: parsed.remoteHost ?? ("127.0.0.1" as const),
+            version: selected.archiveVersion,
+          }
+        : undefined;
+    if (shared && sharedServer === undefined) {
+      return yield* new SshLaunchError({
+        message: "Cannot verify the shared t3 launch.",
+        stdout: "",
+      });
+    }
     yield* Effect.logInfo("ssh.remoteServer.launch.ready", {
       ...sshTargetLogFields(target),
       remotePort: parsed.remotePort,
@@ -1559,6 +1636,7 @@ export const launchOrReuseRemoteServer = Effect.fn("ssh/tunnel.launchOrReuseRemo
       stateKey,
     });
     return {
+      ...(sharedServer ? { sharedServer } : {}),
       remotePort: parsed.remotePort,
       remoteHost: parsed.remoteHost ?? "127.0.0.1",
       remoteServerKind: parsed.serverKind ?? null,
@@ -1570,6 +1648,7 @@ export const issueRemotePairingToken = Effect.fn("ssh/tunnel.issueRemotePairingT
   target: DesktopSshEnvironmentTarget,
   input?: SshAuth.SshAuthOptions,
   runner?: RemoteT3RunnerOptions,
+  sharedServer?: SharedServer,
 ): Effect.fn.Return<
   {
     readonly credential: string;
@@ -1578,13 +1657,21 @@ export const issueRemotePairingToken = Effect.fn("ssh/tunnel.issueRemotePairingT
   ChildProcessSpawner.ChildProcessSpawner | Digest.Digest | FileSystem.FileSystem | Path.Path
 > {
   const stateKey = yield* remoteStateKey(target);
+  if (runner?.joverProfile === "daily" && !sharedServer) {
+    return yield* new SshPairingError({
+      message: "Verify the shared t3 service before pairing.",
+      stdout: "",
+    });
+  }
   yield* Effect.logDebug("ssh.remoteServer.pairingToken.start", {
     ...sshTargetLogFields(target),
     stateKey,
   });
   const result = yield* runSshCommand(target, {
     remoteCommandArgs: remoteLoginShellArgs(),
-    stdin: buildRemotePairingScript(stateKey, runner),
+    stdin: sharedServer
+      ? sharedHomePairing(REMOTE_MANAGED_SERVER_RUNNING_SCRIPT, sharedServer)
+      : buildRemotePairingScript(stateKey, runner),
     ...(isNodeScriptRunner(runner) ? {} : { timeoutMs: REMOTE_ARCHIVE_LAUNCH_TIMEOUT_MS }),
     ...(input?.authSecret === undefined ? {} : { authSecret: input.authSecret }),
     ...(input?.batchMode === undefined ? {} : { batchMode: input.batchMode }),
@@ -1631,6 +1718,7 @@ const stopRemoteServer = Effect.fn("ssh/tunnel.stopRemoteServer")(function* (
   SshCommandError | SshInvalidTargetError,
   ChildProcessSpawner.ChildProcessSpawner | Digest.Digest | FileSystem.FileSystem | Path.Path
 > {
+  if (runner?.joverProfile === "daily") return;
   const stateKey = yield* remoteStateKey(target);
   yield* Effect.logInfo("ssh.remoteServer.stop.start", {
     ...sshTargetLogFields(target),
@@ -1658,6 +1746,8 @@ const readRemoteServerLogTail = Effect.fn("ssh/tunnel.readRemoteServerLogTail")(
   SshCommandError | SshInvalidTargetError,
   ChildProcessSpawner.ChildProcessSpawner | Digest.Digest | FileSystem.FileSystem | Path.Path
 > {
+  // An attached desktop doesn't own the original launcher's logs.
+  if (runner?.joverProfile === "daily") return "";
   const result = yield* runSshCommand(target, {
     remoteCommandArgs: ["sh", "-s"],
     stdin: buildRemoteLogTailScript(yield* remoteStateKey(target), runner),
@@ -1821,6 +1911,7 @@ const startSshTunnel = Effect.fn("ssh/tunnel.startSshTunnel")(function* (input: 
   readonly resolvedTarget: DesktopSshEnvironmentTarget;
   readonly remotePort: number;
   readonly remoteHost: "127.0.0.1" | "::1";
+  readonly sharedServer?: SharedServer;
   readonly runner: RemoteT3RunnerOptions | undefined;
   readonly localPort: number;
   readonly httpBaseUrl: string;
@@ -1976,6 +2067,7 @@ const startSshTunnel = Effect.fn("ssh/tunnel.startSshTunnel")(function* (input: 
   });
   const tunnelEntry: SshTunnelEntry = {
     key: input.key,
+    ...(input.sharedServer ? { sharedServer: input.sharedServer } : {}),
     target: input.resolvedTarget,
     remotePort: input.remotePort,
     remoteServerKind: input.remoteServerKind,
@@ -2366,6 +2458,7 @@ const makeSshEnvironmentManager = Effect.fn("ssh/tunnel.SshEnvironmentManager.ma
             resolvedTarget: input.resolvedTarget,
             remotePort,
             remoteHost: remoteLaunch.remoteHost,
+            ...(remoteLaunch.sharedServer ? { sharedServer: remoteLaunch.sharedServer } : {}),
             runner: input.runner,
             localPort,
             httpBaseUrl,
@@ -2596,7 +2689,10 @@ const makeSshEnvironmentManager = Effect.fn("ssh/tunnel.SshEnvironmentManager.ma
         const previous = tunnels.get(key);
         const entry = yield* ensureTunnelEntry(key, resolvedTarget, runner);
         if (runner?.joverProfile && runner.archiveVersion) {
-          yield* verifyRemoteRelease(entry.httpBaseUrl, runner.archiveVersion).pipe(
+          yield* verifyRemoteRelease(
+            entry.httpBaseUrl,
+            entry.sharedServer?.version ?? runner.archiveVersion,
+          ).pipe(
             Effect.onError(() => {
               // Closing an unverified forward must never stop the remote owner.
               tunnels.delete(key);
@@ -2621,7 +2717,7 @@ const makeSshEnvironmentManager = Effect.fn("ssh/tunnel.SshEnvironmentManager.ma
               key,
               target: entry.target,
               operation: (authOptions) =>
-                issueRemotePairingToken(entry.target, authOptions, runner),
+                issueRemotePairingToken(entry.target, authOptions, runner, entry.sharedServer),
             }).pipe(
               Effect.onExit((exit) =>
                 Exit.isFailure(exit) && claim !== undefined
