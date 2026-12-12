@@ -2,7 +2,7 @@
 
 **Unofficial fork** of [pingdotgg/t3code](https://github.com/pingdotgg/t3code). This fork is independently maintained and has no affiliation with or endorsement from T3 Tools, Inc.
 
-The overview and download links below describe the upstream project.
+See [the jover branch guide](./docs/operations/jover.md) for shared Nightly data on Mac, Linux development over SSH, native Mac testing, upgrades and rollback. The overview and download links below describe the upstream project.
 
 ## Upstream project
 
