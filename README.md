@@ -1,10 +1,10 @@
-<p align="center">
-  <a href="https://t3.codes">
-    <img src="./assets/prod/t3-black-web-icon-192x192.png" width="80" height="80" alt="T3 Code logo" />
-  </a>
-</p>
+# Jover’s private-use build
 
-<h1 align="center">T3 Code</h1>
+**Unofficial fork** of [pingdotgg/t3code](https://github.com/pingdotgg/t3code). This fork is independently maintained and has no affiliation with or endorsement from T3 Tools, Inc.
+
+The overview and download links below describe the upstream project.
+
+## Upstream project
 
 <p align="center">The open-source control plane for coding agents.</p>
 
