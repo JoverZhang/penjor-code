@@ -2,6 +2,17 @@
 
 A managed policy lets an administrator set defaults, lock settings, and restrict capabilities (such as maximum permission mode, allowed providers, or remote access) for every user on a machine. The T3 Code server enforces the policy for all connected clients (desktop, web, and mobile).
 
+## Jover builds
+
+Without a machine policy, this fork uses the built-in Jover policy. It turns off product telemetry,
+T3 Connect, agent feedback, automatic provider update checks and app updates. Authenticated direct
+pairing remains available. Start with a separate data directory. Disabling Connect unlinks any
+existing Connect registration in that directory.
+
+An installed policy takes precedence in full. Check `t3 policy show` before switching to a new machine
+or data directory. Model providers, configured observability exporters and other external tools have
+separate network settings.
+
 ## Roll out a policy
 
 1. Author a JSON policy (see [Write a policy](#write-a-policy)). Do **not** include secrets—all local users can read the policy.

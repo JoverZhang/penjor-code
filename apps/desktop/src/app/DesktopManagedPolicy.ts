@@ -8,6 +8,7 @@ import type { ManagedPolicyDocument } from "@t3tools/contracts";
 import {
   layerWindowsRegistry,
   ManagedPolicyFileError,
+  JOVER_POLICY,
   readManagedPolicy,
   WindowsRegistry,
 } from "@t3tools/shared/managedPolicyFile";
@@ -26,7 +27,7 @@ const isManagedPolicyFileError = Schema.is(ManagedPolicyFileError);
 export class DesktopManagedPolicy extends Context.Service<
   DesktopManagedPolicy,
   {
-    /** The policy on this machine, undefined without one; fails when it cannot be used. */
+    /** The machine policy or the Jover build's fallback. Invalid policies fail closed. */
     readonly read: Effect.Effect<FoundPolicy, ManagedPolicyFileError>;
   }
 >()("@t3tools/desktop/app/DesktopManagedPolicy") {}
@@ -37,6 +38,7 @@ export const layer = Layer.effect(
     const { platform } = yield* DesktopEnvironment.DesktopEnvironment;
     const read = yield* Effect.cached(
       readManagedPolicy(platform).pipe(
+        Effect.map((found) => found ?? JOVER_POLICY),
         Effect.provideService(FileSystem.FileSystem, yield* FileSystem.FileSystem),
         Effect.provideService(
           ChildProcessSpawner.ChildProcessSpawner,

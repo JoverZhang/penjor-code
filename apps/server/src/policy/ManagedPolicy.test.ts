@@ -1,7 +1,9 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
+import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
 
 import {
@@ -13,6 +15,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 
 import { BUILT_IN_DRIVERS } from "../provider/builtInDrivers.ts";
 import * as ManagedPolicy from "./ManagedPolicy.ts";
+import * as ManagedLimits from "./managedLimits.ts";
 import { disallowedDriverReason, providerHostEnvironment } from "./managedProviders.ts";
 
 it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
@@ -30,6 +33,54 @@ it.layer(NodeServices.layer)("ManagedPolicy.load", (it) => {
     Effect.gen(function* () {
       const policy = yield* loadFrom(undefined);
       assert.isUndefined(policy.summary);
+    }),
+  );
+
+  const startupPolicy = (contents?: string) =>
+    ManagedPolicy.ManagedPolicy.pipe(
+      Effect.provide(
+        ManagedPolicy.layer.pipe(
+          Layer.provide(
+            Layer.mergeAll(
+              Layer.succeed(HostProcess.Platform, "linux"),
+              ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })),
+              FileSystem.layerNoop({
+                exists: () => Effect.succeed(contents !== undefined),
+                readFileString: () => Effect.succeed(contents ?? ""),
+              }),
+            ),
+          ),
+        ),
+      ),
+    );
+
+  it.effect("uses an installed policy in full instead of the jover fallback", () =>
+    Effect.gen(function* () {
+      const document = {
+        schemaVersion: 1,
+        organization: "Example Corp",
+        limits: { clients: ["desktop"] },
+      } as const;
+      const policy = yield* startupPolicy(JSON.stringify(document));
+      assert.deepEqual(policy.document, document);
+      assert.isFalse(ManagedLimits.allowsRemoteClients(policy));
+    }),
+  );
+
+  it.effect("disables Connect and keeps direct pairing on an unmanaged machine", () =>
+    Effect.gen(function* () {
+      const policy = yield* startupPolicy();
+      assert.equal(ManagedPolicy.deniedBy(policy, "telemetry"), "Jover");
+      assert.isFalse(ManagedLimits.allowsConnect(policy));
+      assert.isTrue(ManagedLimits.allowsRemoteClients(policy));
+      assert.equal(policy.summary?.limits?.updates?.mode, "off");
+      const effective = policy.settings.applyLocks({
+        ...DEFAULT_SERVER_SETTINGS,
+        agentFeedback: { mode: "auto" },
+        enableProviderUpdateChecks: true,
+      });
+      assert.equal(effective.agentFeedback.mode, "off");
+      assert.isFalse(effective.enableProviderUpdateChecks);
     }),
   );
 

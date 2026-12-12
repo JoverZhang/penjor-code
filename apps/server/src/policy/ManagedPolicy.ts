@@ -19,7 +19,7 @@ import * as Schema from "effect/Schema";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
   ManagedPolicyFileError,
-  managedPolicyPath,
+  JOVER_POLICY,
   layerWindowsRegistry,
   readManagedPolicy,
   readManagedPolicyFile,
@@ -203,19 +203,19 @@ const make = Effect.gen(function* () {
         )
       : Option.none<string>();
   const platform = yield* HostProcess.Platform;
-  const policy = yield* Option.match(devPath, {
-    onSome: load,
+  const found = yield* Option.match(devPath, {
+    onSome: (source) =>
+      readManagedPolicyFile(source).pipe(
+        Effect.map((document) => (document === undefined ? undefined : { source, document })),
+      ),
     onNone: () =>
       readManagedPolicy(platform, [
         ...ManagedProviders.knownDriverLabels().map(({ driver }) => driver),
         "grok",
-      ]).pipe(
-        Effect.flatMap((found) =>
-          fromDocument(found?.source ?? managedPolicyPath(platform), found?.document),
-        ),
-      ),
+      ]),
   });
-  const path = policy.path;
+  const { source: path, document } = found ?? JOVER_POLICY;
+  const policy = yield* fromDocument(path, document);
   if (policy.summary !== undefined) {
     yield* Effect.logInfo("Managed policy applies.", {
       path,

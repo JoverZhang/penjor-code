@@ -17,6 +17,21 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 import * as HostProcess from "./HostProcess.ts";
 
+// Desktop checks for updates before the server starts. Both use this fallback so
+// an unmanaged Jover build needs no system-wide file or shell environment.
+export const JOVER_POLICY = {
+  source: "built-in jover policy",
+  document: {
+    schemaVersion: 1,
+    organization: "Jover",
+    settings: {
+      "agentFeedback.mode": { value: "off", locked: true },
+      enableProviderUpdateChecks: { value: false, locked: true },
+    },
+    limits: { telemetry: false, connect: false, updates: { mode: "off" } },
+  },
+} satisfies { source: string; document: ManagedPolicyDocument };
+
 export class ManagedPolicyFileError extends Schema.TaggedError<ManagedPolicyFileError>()(
   "ManagedPolicyFileError",
   {
