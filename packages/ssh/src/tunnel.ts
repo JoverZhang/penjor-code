@@ -134,8 +134,7 @@ export function selectRemoteRunner(
   const version = pinnedVersion ?? base.archiveVersion;
   if (
     !isPinnedVersion(version) ||
-    (pinnedVersion === undefined &&
-      (!version.includes("-jover.") || base.joverProfile === "dev"))
+    (pinnedVersion === undefined && (!version.includes("-jover.") || base.joverProfile === "dev"))
   ) {
     throw new SshInvalidTargetError({
       message:
@@ -146,9 +145,7 @@ export function selectRemoteRunner(
   return {
     archiveVersion: version,
     joverProfile: official ? "repro" : pinnedVersion === undefined ? "daily" : "lab",
-    releaseBaseUrl: official
-      ? cliReleaseDownloadBaseUrl("").replace(/\/v$/u, "")
-      : joverDownloads,
+    releaseBaseUrl: official ? cliReleaseDownloadBaseUrl("").replace(/\/v$/u, "") : joverDownloads,
   };
 }
 

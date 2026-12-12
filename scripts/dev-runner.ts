@@ -811,8 +811,7 @@ export const runDevRunnerWithInput = Effect.fn("dev-runner.runDevRunnerWithInput
   const worktreeHome = yield* resolveWorktreeT3Home(yield* HostProcess.WorkingDirectory);
   // A shell started by the daily app can inherit its home. Only an explicit flag may
   // redirect the Mac dev instance, and its first start must never copy daily sessions.
-  const joverDesktop =
-    input.mode === "dev:desktop" && (yield* HostProcess.Platform) === "darwin";
+  const joverDesktop = input.mode === "dev:desktop" && (yield* HostProcess.Platform) === "darwin";
   // Trim before choosing: `--home-dir ""` is not a selection, and treating it
   // as one would skip the worktree default and land on the shared home —
   // exactly the outcome this precedence exists to prevent.
