@@ -1,0 +1,246 @@
+name: Penjor Code release
+run-name: Penjor Code · ${{ inputs.expected || inputs.mode }} · ${{ github.run_number }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Follow the latest published Nightly or release changes on the current pin
+        required: true
+        default: latest
+        type: choice
+        options: [latest, current]
+      expected:
+        description: Optional Nightly tag displayed by the desktop client
+        required: false
+        type: string
+
+concurrency:
+  group: penjor-release
+  cancel-in-progress: false
+
+permissions:
+  actions: read
+  contents: read
+
+env:
+  DO_NOT_TRACK: "1"
+  T3CODE_TELEMETRY_ENABLED: "false"
+  T3CODE_TELEMETRY_CHANNEL: dev
+
+jobs:
+  prepare:
+    if: github.repository == 'JoverZhang/t3code' && github.ref == 'refs/heads/jover'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.select.outputs.tag }}
+      base: ${{ steps.select.outputs.base }}
+      sha: ${{ steps.merge.outputs.sha }}
+      version: ${{ steps.merge.outputs.version }}
+      linux: ${{ steps.merge.outputs.linux }}
+      conflicts: ${{ steps.merge.outputs.conflicts }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          sparse-checkout: .github
+      - name: Select and verify the published tag
+        id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          set -euo pipefail
+          node --test .github/scripts/{check-nightly-release,jover-nightly}.test.cjs
+          args=()
+          if [[ "$MODE" == current ]]; then args+=(--verify); fi
+          selected=$(node .github/scripts/jover-nightly.cjs "${args[@]}")
+          tag=$(jq -er .upstreamTag <<<"$selected")
+          base=$(jq -er .upstreamCommit <<<"$selected")
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "selected=$(jq -c . <<<"$selected")" >> "$GITHUB_OUTPUT"
+          git fetch --no-tags https://github.com/pingdotgg/t3code.git "refs/tags/$tag"
+          test "$(git rev-parse 'FETCH_HEAD^{commit}')" = "$base"
+      - name: Merge without executing incoming code
+        id: merge
+        env:
+          SELECTED: ${{ steps.select.outputs.selected }}
+          EXPECTED: ${{ inputs.expected }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          node .github/scripts/jover-candidate.cjs
+      - name: Expose only the candidate to read-only build jobs
+        if: steps.merge.outputs.sha != ''
+        env:
+          GH_TOKEN: ${{ secrets.JOVER_PUSH_TOKEN || github.token }}
+          SHA: ${{ steps.merge.outputs.sha }}
+        run: |
+          git -c credential.helper='!gh auth git-credential' push origin "$SHA:refs/heads/penjor-build/$GITHUB_RUN_ID"
+
+  linux:
+    needs: prepare
+    if: needs.prepare.outputs.sha != ''
+    uses: ./.github/workflows/jover.yml
+    with:
+      candidate: ${{ needs.prepare.outputs.sha }}
+
+  bundle:
+    needs: prepare
+    if: needs.prepare.outputs.sha != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ needs.prepare.outputs.sha }}
+          persist-credentials: false
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+      - uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=t3... --filter=@t3tools/web... --filter=@t3tools/desktop... --filter=@t3tools/scripts...
+          save-pnpm-store: "false"
+      - name: Build the upstream desktop bundle
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          NODE_OPTIONS: --max-old-space-size=8192
+        run: |
+          set -euo pipefail
+          node scripts/update-release-package-versions.ts "$VERSION"
+          vp run build:desktop:bundle
+          client=apps/server/dist/client
+          if test -f "$client/.vite/manifest.json"; then
+            cp "$client/.vite/manifest.json" "$client/vite-manifest.release.json"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: js-bundle
+          path: |
+            apps/server/dist
+            apps/desktop/dist-electron
+          if-no-files-found: error
+          retention-days: 1
+
+  mac:
+    needs: [prepare, bundle]
+    uses: ./.github/workflows/release-desktop.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+      ref: ${{ needs.prepare.outputs.sha }}
+      release_channel: preview
+      relay_client_tracing: false
+      clerk_publishable_key: ""
+      clerk_jwt_template: ""
+      clerk_cli_oauth_client_id: ""
+      relay_url: ""
+      label: Penjor Code macOS arm64
+      runner: macos-26
+      platform: mac
+      target: dmg
+      arch: arm64
+      rust_target: aarch64-apple-darwin
+      resource_key: darwin-arm64
+      launch_check: true
+      save_pnpm_store: false
+
+  publish:
+    needs: [prepare, linux, mac]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      SHA: ${{ needs.prepare.outputs.sha }}
+      VERSION: ${{ needs.prepare.outputs.version }}
+      TAG: ${{ needs.prepare.outputs.tag }}
+      BASE: ${{ needs.prepare.outputs.base }}
+      LINUX: ${{ needs.prepare.outputs.linux }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          sparse-checkout: .github
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: desktop-mac-arm64
+          path: mac
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: needs.prepare.outputs.linux == 'true'
+        with:
+          name: jover-${{ needs.prepare.outputs.sha }}
+          path: linux
+      - name: Validate and stage only the expected packages
+        run: bash .github/scripts/jover-publish.sh stage
+      - name: Attest the exact files verified by the installer
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: release/SHA256SUMS
+          create-storage-record: false
+      - name: Fast-forward only the tested candidate and publish
+        env:
+          GH_TOKEN: ${{ secrets.JOVER_PUSH_TOKEN || github.token }}
+        run: bash .github/scripts/jover-publish.sh publish
+
+  cleanup:
+    if: always() && needs.prepare.outputs.sha != ''
+    needs: [prepare, linux, bundle, mac, publish]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Remove the temporary ref only if unchanged
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ needs.prepare.outputs.sha }}
+        run: |
+          set -euo pipefail
+          git init -q
+          ref="refs/heads/penjor-build/$GITHUB_RUN_ID"
+          url="https://github.com/$GITHUB_REPOSITORY.git"
+          if [[ -n "$(git ls-remote "$url" "$ref")" ]]; then
+            git -c credential.helper='!gh auth git-credential' push --force-with-lease="$ref:$SHA" "$url" ":$ref"
+          fi
+
+  report:
+    if: failure() && !cancelled() && github.repository == 'JoverZhang/t3code' && github.ref == 'refs/heads/jover'
+    needs: [prepare, linux, bundle, mac, publish, cleanup]
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update one issue per target and failure stage
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          CONFLICTS: ${{ needs.prepare.outputs.conflicts }}
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          set -euo pipefail
+          stage=$(jq -r 'to_entries | map(select(.value.result=="failure") | .key) | sort | join(", ")' <<<"$RESULTS")
+          if [[ -n "$CONFLICTS" ]]; then stage="merge conflict"; fi
+          title="[Penjor] ${TAG:-Nightly selection} · $stage"
+          link="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          body="[$stage]($link) failed on $GITHUB_SHA."
+          if [[ -n "$CONFLICTS" ]]; then
+            body+=$'\n\nConflicting paths\n\n'
+            body+=$(jq -r '.[] | "- `" + . + "`"' <<<"$CONFLICTS")
+          fi
+          existing=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues?state=open&per_page=100" |
+            jq -sr --arg title "$title" 'add | map(select(.title==$title and .user.login=="github-actions[bot]" and (.pull_request|not))) | .[0].number // empty')
+          if [[ -n "$existing" ]]; then
+            gh issue comment "$existing" --repo "$GITHUB_REPOSITORY" --body "$body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"
+          fi

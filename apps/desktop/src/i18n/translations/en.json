@@ -217,5 +217,28 @@
   "699e785bd8e7ccee": "Copy Email Address",
   "7b82ecc522028dbb": "Copy Image",
   "a99041bf11de0677": "Desktop config",
-  "4188ef53a7b02ef1": "Images"
+  "4188ef53a7b02ef1": "Images",
+  "acf84251a6fc8fcd": "An update check is already in progress.",
+  "6e880639ec28d610": "View builds",
+  "82afd51f9b3b9f92": "Check your GitHub CLI login and network connection.",
+  "9a3043fda5892c36": ["Penjor Code ", ["version"], " is up to date."],
+  "849fb1d8628f6bff": ["Build Penjor Code from ", ["nightly"], "?"],
+  "e5f25024105389a2": [
+    "Your current build uses ",
+    ["tag"],
+    ". GitHub Actions will test the update and publish it if all checks pass."
+  ],
+  "7c005c7a00363494": "Build update",
+  "cbbfea458eb6e0d4": "Check the workflow and open issues on GitHub.",
+  "6592397cff642f33": "GitHub Actions is building your update.",
+  "e95f80acf24fd8d9": "You can keep working. You will be asked before the app restarts.",
+  "9312acd23625d65d": "No new package was published. Check again later.",
+  "1d7f58bbe03da1f8": ["Penjor Code ", ["tag"], " is available."],
+  "947a92bd7942394b": ["You are running Penjor Code ", ["version"], "."],
+  "15ae4d469585a796": "Download and verify",
+  "c539fd8338c329bc": "Use the installed copy in Applications. Check write access and the release verification results.",
+  "26079e571d8bb6a5": "Save your work and wait for local and SSH tasks to finish before restarting.",
+  "e4b3a8341a127fcb": "Restart and install",
+  "5988994cdc13fdd8": "Penjor Code could not complete the update.",
+  "3e0bb1f26f621948": "View issues"
 }

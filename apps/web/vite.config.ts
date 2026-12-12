@@ -409,6 +409,19 @@ export default defineConfig(({ command, mode }) => {
     assetsInclude: ["**/*.wasm"],
     plugins: [
       bootstrapTitlePlugin(),
+      // Apply after GT has keyed translations and before Vite hashes the chunks.
+      configuredAppVersion.includes("-jover.") && {
+        name: "penjor:display-name",
+        renderChunk(code) {
+          if (!code.includes("T3 Code")) return null;
+          return { code: code.replaceAll("T3 Code", "Penjor Code"), map: null };
+        },
+        transformIndexHtml(html) {
+          return html
+            .replace(/<title>[^<]*<\/title>/, "<title>Penjor Code</title>")
+            .replaceAll("T3 Code", "Penjor Code");
+        },
+      },
       devCompressionPlugin(),
       desktopFrontendPlugin(),
       chunkCycleGuardPlugin(),

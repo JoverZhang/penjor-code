@@ -48,3 +48,14 @@ test("rejects retagging, older Nightlies and a later date with an older run numb
     await assert.rejects(checkAdvance(pin, old, "c".repeat(40)), /newer nightly/);
   }
 });
+
+test("does not reuse a published Jover version when rebuilding the same pin", () => {
+  const { nextVersion } = require("./jover-candidate.cjs");
+  const previous = "0.1.16-jover.20261212.4";
+  assert.equal(
+    nextVersion(previous, tag, "20261212", ["v0.1.16-jover.20261212.9"]),
+    "0.1.16-jover.20261212.10",
+  );
+  assert.equal(nextVersion(previous, tag, "20261213", []), "0.1.16-jover.20261213.1");
+  assert.throws(() => nextVersion(previous, tag, "20261211", []), /regressed/);
+});

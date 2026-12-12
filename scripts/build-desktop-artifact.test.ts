@@ -325,7 +325,8 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
         undefined,
       );
       assert.equal(config.appId, "dev.jover.t3code");
-      assert.equal(config.productName, "T3 Code (Jover)");
+      assert.equal(config.productName, "Penjor Code");
+      assert.match(String(config.artifactName), /^Penjor-Code-/);
       assert.isNull(config.publish);
       assert.deepEqual(
         (config.mac as { protocols: { schemes: string[] }[] }).protocols[0]?.schemes,

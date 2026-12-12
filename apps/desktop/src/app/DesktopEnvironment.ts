@@ -105,6 +105,9 @@ export function resolveDesktopAppBranding(input: {
   readonly appVersion: string;
 }): DesktopAppBranding {
   const stageLabel = resolveDesktopAppStageLabel(input);
+  if (stageLabel === "Jover") {
+    return { baseName: "Penjor Code", stageLabel, displayName: "Penjor Code" };
+  }
   return {
     baseName: APP_BASE_NAME,
     stageLabel,

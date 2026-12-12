@@ -1,27 +1,13 @@
-# Jover’s private-use build
+# Penjor Code
 
 **Unofficial fork** of [pingdotgg/t3code](https://github.com/pingdotgg/t3code). This fork is independently maintained and has no affiliation with or endorsement from T3 Tools, Inc.
 
-See [the jover branch guide](./docs/operations/jover.md) for shared Nightly data on Mac, Linux development over SSH, native Mac testing, upgrades and rollback. The overview and download links below describe the upstream project.
+[Download Penjor Code for Apple silicon](https://github.com/JoverZhang/t3code/releases) · [Update and rollback guide](./docs/operations/jover.md) · [Report a problem](https://github.com/JoverZhang/t3code/issues)
 
-## Upstream project
+Penjor Code follows published Nightlies on request. It shares the installed Nightly profile on Mac and can reuse an existing Linux service over SSH. Run one daily Mac client at a time. Back up the shared data before switching. The Mac build is ad hoc signed and not notarized.
 
-<p align="center">The open-source control plane for coding agents.</p>
-
-<p align="center">
-  <a href="https://t3.codes/download"><strong>Download</strong></a> ·
-  <a href="https://apps.apple.com/us/app/t3-code-remote-claude-more/id6787819824">iOS</a> ·
-  <a href="https://play.google.com/store/apps/details?id=com.t3tools.t3code">Android</a> ·
-  <a href="https://app.t3.codes">Web</a> ·
-  <a href="./docs/README.md">Docs</a> ·
-  <a href="https://discord.gg/jn4EGJjrvv">Discord</a>
-</p>
-
-<p align="center">
-  <a href="https://t3.codes">
-    <img src="./.github/readme/hero.webp" width="100%" alt="T3 Code on desktop with a finished Claude thread, next to the phone app asking to approve a command from Codex" />
-  </a>
-</p>
+<details>
+<summary>Upstream documentation and original downloads</summary>
 
 T3 Code runs the coding agents on your machine and gives them one fast interface. Start a thread at your desk, then approve the next step from your phone.
 
@@ -104,6 +90,8 @@ We have limited review capacity. Small, focused fixes are the most likely to be 
 - Put feature requests in [Ideas](https://github.com/pingdotgg/t3code/discussions/categories/ideas).
 - Build from source with the [development runbook](./docs/operations/00_development.md#first-checkout). The [architecture overview](./docs/internals/01_architecture.md) explains how it works.
 - Get help in [Discord](https://discord.gg/jn4EGJjrvv).
+
+</details>
 
 ## License
 

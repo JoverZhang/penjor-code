@@ -219,5 +219,28 @@
   "699e785bd8e7ccee": "E-Mail-Adresse kopieren",
   "7b82ecc522028dbb": "Bild kopieren",
   "a99041bf11de0677": "Desktop-Konfiguration",
-  "4188ef53a7b02ef1": "Bilder"
+  "4188ef53a7b02ef1": "Bilder",
+  "acf84251a6fc8fcd": "Die Suche nach Updates läuft bereits.",
+  "6e880639ec28d610": "Builds anzeigen",
+  "82afd51f9b3b9f92": "Prüfe die Anmeldung bei GitHub CLI und die Netzwerkverbindung.",
+  "9a3043fda5892c36": ["Penjor Code ", ["version"], " ist aktuell."],
+  "849fb1d8628f6bff": ["Penjor Code aus ", ["nightly"], " erstellen?"],
+  "e5f25024105389a2": [
+    "Der aktuelle Build basiert auf ",
+    ["tag"],
+    ". GitHub Actions testet das Update und veröffentlicht es nach erfolgreicher Prüfung."
+  ],
+  "7c005c7a00363494": "Update erstellen",
+  "cbbfea458eb6e0d4": "Prüfe den Workflow und die offenen Issues auf GitHub.",
+  "6592397cff642f33": "GitHub Actions erstellt dein Update.",
+  "e95f80acf24fd8d9": "Du kannst weiterarbeiten. Vor dem Neustart wirst du gefragt.",
+  "9312acd23625d65d": "Kein neues Paket veröffentlicht. Versuche es später erneut.",
+  "1d7f58bbe03da1f8": ["Penjor Code ", ["tag"], " ist verfügbar."],
+  "947a92bd7942394b": ["Du verwendest Penjor Code ", ["version"], "."],
+  "15ae4d469585a796": "Laden und prüfen",
+  "c539fd8338c329bc": "Verwende die installierte App im Ordner Programme. Prüfe die Schreibrechte und die Release-Prüfung.",
+  "26079e571d8bb6a5": "Speichere deine Arbeit und warte vor dem Neustart, bis alle lokalen und SSH-Aufgaben beendet sind.",
+  "e4b3a8341a127fcb": "Neu starten und installieren",
+  "5988994cdc13fdd8": "Penjor Code konnte das Update nicht abschließen.",
+  "3e0bb1f26f621948": "Issues anzeigen"
 }

@@ -15,6 +15,7 @@ import {
 } from "./lib/brand-assets.ts";
 
 const WEB_ASSET_BRANDS = [
+  "jover",
   "development",
   "nightly",
   "production",
@@ -28,6 +29,13 @@ export const applyWebBrandAssets = Effect.fn("applyWebBrandAssets")(function* (
   const path = yield* Path.Path;
   const repoRoot = yield* path.fromFileUrl(new URL("..", import.meta.url));
 
+  if (brand === "jover") {
+    const manifest = path.join(targetDirectory, "manifest.webmanifest");
+    if (yield* fs.exists(manifest)) {
+      const raw = yield* fs.readFileString(manifest);
+      yield* fs.writeFileString(manifest, raw.replaceAll("T3 Code", "Penjor Code"));
+    }
+  }
   yield* Effect.forEach(
     resolveWebIconOverrides(brand, path.resolve(repoRoot, targetDirectory)),
     (override) =>

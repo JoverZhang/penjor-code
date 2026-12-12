@@ -221,5 +221,28 @@
   "699e785bd8e7ccee": "Copiar dirección de correo",
   "7b82ecc522028dbb": "Copiar imagen",
   "a99041bf11de0677": "Configuración de escritorio",
-  "4188ef53a7b02ef1": "Imágenes"
+  "4188ef53a7b02ef1": "Imágenes",
+  "acf84251a6fc8fcd": "Ya se están buscando actualizaciones.",
+  "6e880639ec28d610": "Ver compilaciones",
+  "82afd51f9b3b9f92": "Comprueba la sesión de GitHub CLI y la conexión de red.",
+  "9a3043fda5892c36": ["Penjor Code ", ["version"], " está al día."],
+  "849fb1d8628f6bff": ["¿Compilar Penjor Code a partir de ", ["nightly"], "?"],
+  "e5f25024105389a2": [
+    "La versión actual usa ",
+    ["tag"],
+    ". GitHub Actions probará la actualización y la publicará si pasa todas las comprobaciones."
+  ],
+  "7c005c7a00363494": "Compilar actualización",
+  "cbbfea458eb6e0d4": "Revisa el flujo de trabajo y las incidencias abiertas en GitHub.",
+  "6592397cff642f33": "GitHub Actions está compilando la actualización.",
+  "e95f80acf24fd8d9": "Puedes seguir trabajando. Se te pedirá permiso antes de reiniciar.",
+  "9312acd23625d65d": "No se publicó ningún paquete nuevo. Inténtalo más tarde.",
+  "1d7f58bbe03da1f8": ["Penjor Code ", ["tag"], " está disponible."],
+  "947a92bd7942394b": ["Usas Penjor Code ", ["version"], "."],
+  "15ae4d469585a796": "Descargar y verificar",
+  "c539fd8338c329bc": "Usa la copia instalada en Aplicaciones. Revisa los permisos de escritura y la verificación de la versión.",
+  "26079e571d8bb6a5": "Guarda tu trabajo y espera a que terminen las tareas locales y SSH antes de reiniciar.",
+  "e4b3a8341a127fcb": "Reiniciar e instalar",
+  "5988994cdc13fdd8": "Penjor Code no pudo completar la actualización.",
+  "3e0bb1f26f621948": "Ver incidencias"
 }

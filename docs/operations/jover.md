@@ -1,6 +1,6 @@
-# Maintaining the Jover build
+# Maintaining Penjor Code
 
-Jover maintains this unofficial fork of [T3 Code](https://github.com/pingdotgg/t3code) for private use. T3 Tools, Inc. has no affiliation with this fork and does not endorse it. Keep the Mac app, credentials, user data, logs, and backups out of the public repository and CI artifacts.
+Penjor Code is an unofficial fork of [T3 Code](https://github.com/pingdotgg/t3code). T3 Tools, Inc. has no affiliation with this fork and does not endorse it. Keep credentials, user data, logs, and backups out of the public repository and CI artifacts.
 
 ## Where data lives
 
@@ -8,20 +8,20 @@ Each machine owns its history. Mac clients access Linux projects and sessions ov
 
 | Environment                                         | Default state directory             | Electron profile on macOS                             |
 | --------------------------------------------------- | ----------------------------------- | ----------------------------------------------------- |
-| Installed Nightly and Jover apps on Mac             | `~/.t3/userdata`                    | `~/Library/Application Support/t3code-v2`             |
+| Installed Nightly and Penjor Code apps on Mac       | `~/.t3/userdata`                    | `~/Library/Application Support/t3code-v2`             |
 | Daily Linux service                                 | `~/.t3/userdata` on the remote host | None                                                  |
 | Development in a regular clone or the main worktree | `~/.t3/dev`                         | `~/Library/Application Support/t3code-dev` by default |
 | Development in a linked worktree                    | `<worktree>/.t3/userdata`           | Same development profile as the main worktree         |
 
-**T3 Code (Jover)** has its own icon, bundle ID (`dev.jover.t3code`), and URL scheme (`t3code-jover`). You can install it alongside Nightly. Run only one daily client at a time. Both select the same Electron profile before acquiring the [single-instance lock](../../apps/desktop/src/app/DesktopClerk.ts). Leave the lock files in place. Never copy or symlink a live database.
+**Penjor Code** has its own icon, bundle ID (`dev.jover.t3code`), and URL scheme (`t3code-jover`). You can install it alongside Nightly. Run only one daily client at a time. Both select the same Electron profile before acquiring the [single-instance lock](../../apps/desktop/src/app/DesktopClerk.ts). Leave the lock files in place. Never copy or symlink a live database.
 
 ## Switch between Mac clients
 
-1. Compare the installed version with the [candidate's upstream baseline](../../.github/jover-release.json). Rehearse a round trip from Nightly to Jover and back in a separate test account or temporary home. Verify projects, threads, preferences, pairing writes, and database integrity. A newer Nightly can introduce migrations that prevent a downgrade.
+1. Compare the installed version with the [candidate's upstream baseline](../../.github/jover-release.json). Rehearse a round trip from Nightly to Penjor Code and back in a separate test account or temporary home. Verify projects, threads, preferences, pairing writes, and database integrity. A newer Nightly can introduce migrations that prevent a downgrade.
 2. Save drafts and wait for local and remote jobs to finish. Quitting Nightly can stop an SSH service it launched. Quit the app completely and confirm the local server has stopped writing. Make an encrypted backup of both Mac data directories in the table, the app, and its checksums. Verify that you can restore it. Back up Linux separately before changing its service or data.
-3. Install the Jover DMG manually. Jover opens Nightly's local data directly. Check the existing projects, conversations, preferences, and saved connections before starting new work. Data from older, isolated builds stays where it was.
-4. macOS Keychain protects saved connections. Verify the requesting app before granting access. If connections disappear or the catalog cannot be decrypted or decoded, quit Jover and check Nightly. Jover [refuses to overwrite an unreadable catalog](../../apps/desktop/src/app/DesktopConnectionCatalogStore.ts). Verify macOS permissions separately.
-5. To roll back, quit Jover. Open Nightly directly only after confirming database compatibility. Otherwise, preserve any new work and restore the matching app and data snapshot together. Keep the last verified release and backup until its replacement passes acceptance testing.
+3. Install the Penjor Code DMG manually. Penjor Code opens Nightly's local data directly. Check the existing projects, conversations, preferences, and saved connections before starting new work. Data from older, isolated builds stays where it was.
+4. macOS Keychain protects saved connections. Verify the requesting app before granting access. If connections disappear or the catalog cannot be decrypted or decoded, quit Penjor Code and check Nightly. Penjor Code [refuses to overwrite an unreadable catalog](../../apps/desktop/src/app/DesktopConnectionCatalogStore.ts). Verify macOS permissions separately.
+5. To roll back, quit Penjor Code. Open Nightly directly only after confirming database compatibility. Otherwise, preserve any new work and restore the matching app and data snapshot together. Keep the last verified release and backup until its replacement passes acceptance testing.
 
 ## Develop on Linux and Mac
 
@@ -52,83 +52,72 @@ Run `env -u T3CODE_HOME vp run dev:desktop --no-seed` on the Mac. Stop the devel
 
 For frontend changes alone, run `vp run dev:web` on Linux and forward its port. In the Mac development app, choose **View → Use Custom Frontend…** and enter the root URL. Use only trusted code because the frontend inherits the current client's backend and permissions. Choose **View → Restore Bundled Frontend** to switch back. See [Custom frontends](../user/custom-frontends.md).
 
-When the development desktop app launches a remote SSH test, it uses `~/.t3-jover/lab/<version>` for a Jover release, `~/.t3-jover/repro/<version>` for an official release, or `~/.t3-jover/dev` for a configured remote source entry point. Running the development command directly on Linux follows the directory rules above.
+When the development desktop app launches a remote SSH test, it uses `~/.t3-jover/lab/<version>` for a Penjor Code release, `~/.t3-jover/repro/<version>` for an official release, or `~/.t3-jover/dev` for a configured remote source entry point. Running the development command directly on Linux follows the directory rules above.
 
 ## Connect to the daily Linux service
 
-The installed Mac app uses the remote user's existing `~/.t3` over SSH. Nightly and Jover share the same environment ID, history, and daily service process for that user. The running server determines which features are available.
+The installed Mac app uses the remote user's existing `~/.t3` over SSH. Nightly and Penjor Code share the same environment ID, history, and daily service process for that user. The running server determines which features are available.
 
 Open the saved SSH environment when possible. For a new connection, use the same host alias and user. Leave the version blank for daily use. After connecting, check the reported server version and confirm that the original projects and threads are visible.
 
-| Service state              | Requested version | What the installed app does                                                                                                                                                                                                       |
-| -------------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Running                    | Blank             | Checks the owner, loopback address, running version, and protocol. Pairs with a matching installed CLI without downloading a package, changing the launcher, or taking over the process.                                          |
-| Running                    | Exact version     | Connects only on a match. A mismatch leaves the process running.                                                                                                                                                                  |
-| Stopped, existing database | Blank             | Identifies the last version from the SSH launch records and verifies the installed CLI. Stops for inspection if the package is missing, the version is ambiguous, records cannot be verified, or a background service is present. |
-| New environment            | Blank             | Uses the published Nightly pinned in the release record. Reuses a matching executable or cached package when possible. Otherwise, downloads and verifies the archive.                                                             |
-| Stopped                    | Exact version     | Opens the same data directory with the requested version. Back up before switching. For example, `0.1.16-nightly.20261212.6106` selects an official build. A Jover download requires a published Linux archive for that version.  |
+| Service state              | Requested version | What the installed app does                                                                                                                                                                                                            |
+| -------------------------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Running                    | Blank             | Checks the owner, loopback address, running version, and protocol. Pairs with a matching installed CLI without downloading a package, changing the launcher, or taking over the process.                                               |
+| Running                    | Exact version     | Connects only on a match. A mismatch leaves the process running.                                                                                                                                                                       |
+| Stopped, existing database | Blank             | Identifies the last version from the SSH launch records and verifies the installed CLI. Stops for inspection if the package is missing, the version is ambiguous, records cannot be verified, or a background service is present.      |
+| New environment            | Blank             | Uses the published Nightly pinned in the release record. Reuses a matching executable or cached package when possible. Otherwise, downloads and verifies the archive.                                                                  |
+| Stopped                    | Exact version     | Opens the same data directory with the requested version. Back up before switching. For example, `0.1.16-nightly.20261212.6106` selects an official build. A Penjor Code download requires a published Linux archive for that version. |
 
-Keep the original client connected while tasks run. Nightly can still stop a process it launched. Jover closes its own tunnel on disconnect and leaves the daily service running, including a process it started. This does not provide automatic startup after a reboot or guarantee that the OS keeps the process alive.
+Keep the original client connected while tasks run. Nightly can still stop a process it launched. Penjor Code closes its own tunnel on disconnect and leaves the daily service running, including a process it started. This does not provide automatic startup after a reboot or guarantee that the OS keeps the process alive.
 
-A first download needs access to the corresponding GitHub Release, a compatible glibc, `tar`, `gzip`, `sha256sum`, and either `curl` or `wget`. Jover publishes Linux packages for x64 only. SHA-256 detects download corruption. A compromised publisher could replace both the archive and its checksum.
+A first download needs access to the corresponding GitHub Release, a compatible glibc, `tar`, `gzip`, `sha256sum`, and either `curl` or `wget`. Penjor Code publishes Linux packages for x64 only. SHA-256 detects download corruption. A compromised publisher could replace both the archive and its checksum.
 
 ## Keep the database and protocol compatible
 
 - Preserve the upstream protocol and check capabilities before using an extension. Hide unavailable features on official servers and reject incompatible protocols.
 - Leave upstream `Migrations/`, `Migrations.ts`, and `effect_sql_migrations` unchanged. Put extensions in [JoverMigrations](../../apps/server/src/persistence/JoverMigrations/index.ts). Number them independently from `001` and record them in `jover_migrations` after upstream migrations finish. An empty extension list creates no tables.
-- Prefix extension tables and indexes with `jover_`. Keep upstream tables independent. Avoid triggers and foreign keys that would affect upstream writes. Official servers do not run Jover migrations.
+- Prefix extension tables and indexes with `jover_`. Keep upstream tables independent. Avoid triggers and foreign keys that would affect upstream writes. Official servers do not run Penjor Code migrations.
 - On every upgrade, use a copy to test reads and writes in both builds, including a return to Nightly. Check both migration histories, existing conversations, and extension data.
 - For rollback, first try switching only the client and keeping the running service. If the server must change, prefer the official build from the same baseline. Verify the matching snapshot before downgrading. The original launcher and update policy still govern an official server.
 
-## Follow a published Nightly on request
+## Update Penjor Code
 
-Use `origin` for `JoverZhang/t3code` and `upstream` for `pingdotgg/t3code`. Keep fork changes on `jover` and reserve `main` for upstream code. Start an upgrade only when requested.
+Use the [Penjor Code releases](https://github.com/JoverZhang/t3code/releases) for Apple silicon. Install the first Penjor Code DMG manually. Older builds named T3 Code (Jover) have no update feed. The bundle ID and shared daily profiles are unchanged. The binaries are ad hoc signed and have no Developer ID notarization. Keep macOS security checks enabled.
 
-1. Run `node .github/scripts/jover-nightly.cjs`. This read-only check uses the [upstream selector](../../.github/scripts/check-nightly-release.cjs) to scan release pages for the highest published Nightly. It excludes drafts and previews, verifies the commit against the default branch, and checks for the Linux x64 archive, Mac arm64 DMG, and checksums. Investigate moved tags, version regressions, and decreasing run numbers before proceeding.
-2. Save the last verified source and artifacts. Set `tag` and `sha` from the reported `upstreamTag` and `upstreamCommit`. Fetch only the selected tag with `git fetch --no-tags upstream "refs/tags/${tag}:refs/tags/${tag}"`. Confirm that `git rev-parse "${tag}^{}"` equals `sha`.
-3. On a clean `jover` branch, run `git merge --no-ff "$tag"` and resolve conflicts. Keep fork commits separate. Review desktop identity, data paths, privacy settings, SSH behavior, protocol compatibility, and packaging.
-4. Update the [release record](../../.github/jover-release.json) with the pinned tag, commit, and a unique `X.Y.Z-jover.YYYYMMDD.N` version. Increment the sequence for each new candidate. Never reuse a published version.
-5. Run the checks below. Review the complete diff, including commit authors and added text, before pushing only `jover`. Keep private branches, unrelated tags, and local backups off the remote.
+1. Use a current GitHub CLI at `/opt/homebrew/bin/gh` and sign in to GitHub.com with the system credential store. Check access with `gh auth status`. The maintainer needs Actions write access on this fork to start builds. Never embed a token in the app or in a workflow input.
+2. Choose **Penjor Code → Check for Updates**. The app checks for an already published Penjor Code package first. Otherwise it checks official Nightlies. Choose **Build update** to start the [release workflow](../../.github/workflows/jover-update.yml) for the displayed tag. A second click can show progress. If you close the app, check again after the run completes.
+3. Choose **Download and verify**. The client verifies the ZIP's GitHub attestation against the release workflow on `refs/heads/jover` and checks the unpacked bundle ID, version, executable and code signature. Only an installed copy at `/Applications/Penjor Code.app` may replace itself.
+4. Wait for local and remote work to finish and back up the data. Choose **Restart and install**. The installer waits for the app to exit and keeps the old bundle in its own `/Applications/.penjor-update-*/previous.app` directory. If macOS rejects the launch, the helper attempts to restore the old copy. A successful launch request alone cannot verify database compatibility. Follow the rollback procedure above if the app opens but fails to work.
 
-```sh
-set -eu
-node .github/scripts/jover-nightly.cjs --verify
-tag=$(jq -er .upstreamTag .github/jover-release.json)
-test "$(git rev-parse "$tag^{}")" = "$(jq -er .upstreamCommit .github/jover-release.json)"
-git merge-base --is-ancestor "$tag" HEAD
-git diff --check "$tag"...HEAD
-git log --oneline --first-parent "$tag"..HEAD
-git diff --stat "$tag"...HEAD
-vp i --frozen-lockfile
-vp run check:changed "$tag"
-```
+## Release from the fork
 
-After review, publish the branch with `git push -u origin HEAD:refs/heads/jover`.
+Keep `origin` on `JoverZhang/t3code` and `upstream` on `pingdotgg/t3code`. The default branch is `jover`. Keep `main` for upstream code. The workflow runs on demand and has no timer. From a clean checkout, either choose **Run workflow** on [GitHub Actions](https://github.com/JoverZhang/t3code/actions/workflows/jover-update.yml) or run one of the following commands.
 
-The [upstream release schedule](./03_release.md) checks every 30 minutes and requires new commits and at least six hours between scheduled releases. Upstream also supports manual releases from the default branch. This fork follows published releases on demand. Use the saved Git bundle and release record to rebuild a verified version locally.
+- `gh workflow run jover-update.yml --repo JoverZhang/t3code --ref jover -f mode=latest` follows the highest published official Nightly. It skips the build if the pin is current.
+- `gh workflow run jover-update.yml --repo JoverZhang/t3code --ref jover -f mode=current` publishes changes to the fork while keeping the current Nightly. Each build receives a new `X.Y.Z-jover.YYYYMMDD.N` version.
 
-## Build and verify a candidate
+[The selector](../../.github/scripts/jover-nightly.cjs) checks tags, commits, version order and release assets using the [upstream rules](../../.github/scripts/check-nightly-release.cjs). A moved tag or stale desktop selection stops the run. The workflow merges into a temporary candidate that descends from the original fork head. It keeps the merge and [version record](../../.github/jover-release.json) as separate commits. The [Linux checks](../../.github/workflows/jover.yml) and [upstream desktop packaging and launch check](../../.github/workflows/release-desktop.yml) run with read-only permissions.
 
-With `buildLinux` set to `false`, changes to the release record or workflow trigger Linux compatibility checks in Actions and skip Linux packaging. Enable Linux packaging only when the server needs Jover extensions. Build both artifacts from the same commit and version. Publish the Linux x64 archive, `build.json`, and `SHA256SUMS` first. Verify anonymous downloads and checksums before updating the Mac app.
+With `buildLinux: false` the existing Linux service stays in use. Enable Linux x64 packaging only for server extensions. The publisher stages the optional Linux archive first, then Mac arm64 DMG and ZIP, `build.json` and `SHA256SUMS` in a draft. It checks asset digests, fast-forwards `jover` and creates the tag together before publishing. The client only offers published releases. Keep the last accepted package and a matching data backup privately.
 
-Build the Mac DMG in a clean checkout after verifying the baseline and SSH behavior. The Mac build is for local use and has no Developer ID notarization.
+To verify a downloaded ZIP independently, run the following in the download directory with only the selected archive present.
 
 ```sh
-set -eu
-version=$(jq -er .version .github/jover-release.json)
-test -z "$(git status --porcelain)"
-out=$(mktemp -d)
-export DEVELOPER_DIR=/Library/Developer/CommandLineTools
-export SDKROOT="$DEVELOPER_DIR/SDKs/MacOSX.sdk"
-export CSC_IDENTITY_AUTO_DISCOVERY=false T3CODE_DESKTOP_SIGNED=false
-vp run dist:desktop:dmg:arm64 --build-version "$version" --output-dir "$out"
-(cd "$out" && shasum -a 256 "T3-Code-$version-arm64.dmg" > "mac-$version.sha256")
+gh attestation verify Penjor-Code-*-arm64.zip --repo JoverZhang/t3code \
+  --signer-workflow JoverZhang/t3code/.github/workflows/jover-update.yml \
+  --source-ref refs/heads/jover --deny-self-hosted-runners
 ```
 
-Test startup, shortcuts, and system permissions with disposable data. Save a Git bundle containing only the `jover` branch and pinned upstream tag. Verify recovery in an empty repository and retain the checksum. Record the commit, upstream tag, Mac package hash, actual Linux version, and rollback results privately. Back up daily data separately.
+### Recover a failed run
+
+- A failed stage creates or updates an [issue](https://github.com/JoverZhang/t3code/issues) for that Nightly and stage. The report contains the run URL, starting commit and conflicting paths when available. Issue handling is separate from the release workflow.
+- On conflict, resolve the indicated tag against the latest `jover` in a separate checkout. Verify the selected commit, preserve the shared home and migration boundaries, run `vp run check:changed`, and review the diff. Push the resolution to `jover`, then run `latest` again. If a later Nightly has shipped, review the new selection first.
+- If a release changes files under `.github/workflows`, GitHub may reject the built-in token. A maintainer can use a repository-scoped `JOVER_PUSH_TOKEN` with Contents and Workflows write access. Only trusted push and publish steps use it. Keep Issues enabled.
+- If the final publication request fails after the branch and tag advance, verify the draft against the immutable tag and asset digests before publishing it. Never move a released tag. A cancelled run can leave a `penjor-build/<run-id>` branch. Check its SHA and the run status before removing it.
+- After a successful build, update a clean local checkout with `git pull --ff-only origin jover`. Save a Git bundle of `jover` and its official Nightly tag and verify it in an empty repository.
 
 ## Network access and privacy
 
-On unmanaged machines, Jover disables Connect, product telemetry, automatic updates, agent feedback, and provider update checks by default. The [built-in policy](../../apps/server/src/cloud/JoverConnect.ts) keeps the original Connect registration on disk but hides it from the running server. Connect sessions may expire and require authentication after rollback. An installed policy takes precedence. An administrator policy that disables Connect still unlinks the environment.
+On unmanaged machines, Penjor Code disables Connect, product telemetry, unattended updates, agent feedback, and provider update checks by default. The [built-in policy](../../apps/server/src/cloud/JoverConnect.ts) keeps the original Connect registration on disk but hides it from the running server. Connect sessions may expire and require authentication after rollback. An installed policy takes precedence. An administrator policy that disables Connect still unlinks the environment.
 
 Running official Linux services keep their own policy. Newly launched SSH processes receive environment variables that disable telemetry and updates. GitHub downloads, model providers, sign-in flows, external tools, plugins, and custom log exporters can still use the network. Verify mobile pairing and persistent Linux service behavior separately once the network is ready.
