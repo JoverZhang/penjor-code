@@ -18,6 +18,7 @@ import {
 import * as DatabaseMigrationProgress from "./DatabaseMigrationProgress.ts";
 
 import { migrationManifest, runMigrations } from "./Migrations.ts";
+import { runJoverMigrations } from "./JoverMigrations/index.ts";
 
 const v2Migrations = migrationManifest.filter(([id]) => id >= 55);
 const newerMigrationId = Math.max(...migrationManifest.map(([id]) => id)) + 1;
@@ -39,6 +40,34 @@ const v2TableCount = Effect.gen(function* () {
 });
 
 describe("runMigrations", () => {
+  it.effect(
+    "keeps extension data across an upstream upgrade without sharing its migration ledger",
+    () =>
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient;
+        yield* runMigrations({ toMigrationInclusive: 134 });
+        const before = yield* history;
+        yield* runJoverMigrations({});
+        assert.deepStrictEqual(
+          yield* sql`SELECT name FROM sqlite_schema WHERE name = 'jover_migrations'`,
+          [],
+        );
+        const extension = {
+          "001_Test": sql`CREATE TABLE jover_test (value TEXT NOT NULL)`.pipe(Effect.asVoid),
+        };
+        yield* runJoverMigrations(extension);
+        yield* sql`INSERT INTO jover_test VALUES ('retained')`;
+        assert.deepStrictEqual(yield* history, before);
+        yield* runMigrations();
+        yield* runJoverMigrations(extension);
+        assert.deepStrictEqual(yield* history, migrationManifest);
+        assert.deepStrictEqual(yield* sql`SELECT migration_id FROM jover_migrations`, [
+          { migration_id: 1 },
+        ]);
+        assert.deepStrictEqual(yield* sql`SELECT value FROM jover_test`, [{ value: "retained" }]);
+      }).pipe(Effect.provide(NodeSqliteClient.layer({ filename: ":memory:" }))),
+  );
+
   it.effect("refuses to start when another migration took a V2 id", () =>
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
