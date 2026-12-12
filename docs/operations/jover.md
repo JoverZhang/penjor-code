@@ -110,9 +110,9 @@ gh attestation verify Penjor-Code-*-arm64.zip --repo JoverZhang/t3code \
 
 ### Recover a failed run
 
-- A failed stage creates or updates an [issue](https://github.com/JoverZhang/t3code/issues) for that Nightly and stage. The report contains the run URL, starting commit and conflicting paths when available. Issue handling is separate from the release workflow.
+- The desktop bundle and packaging commands each retry once. A failed stage creates or updates an [issue](https://github.com/JoverZhang/t3code/issues) for that Nightly and stage. The report contains the run URL, starting commit and conflicting paths when available. Issue handling is separate from the release workflow.
 - On conflict, resolve the indicated tag against the latest `jover` in a separate checkout. Verify the selected commit, preserve the shared home and migration boundaries, run `vp run check:changed`, and review the diff. Push the resolution to `jover`, then run `latest` again. If a later Nightly has shipped, review the new selection first.
-- If a release changes files under `.github/workflows`, GitHub may reject the built-in token. A maintainer can use a repository-scoped `JOVER_PUSH_TOKEN` with Contents and Workflows write access. Only trusted push and publish steps use it. Keep Issues enabled.
+- If a release changes files under `.github/workflows`, GitHub may reject the built-in token. A maintainer can use a repository-scoped `JOVER_PUSH_TOKEN` with Contents and Workflows write access. Only the trusted push and publish steps select it when the candidate changes workflow files. Other releases use the short-lived workflow token. Keep Issues enabled.
 - If the final publication request fails after the branch and tag advance, verify the draft against the immutable tag and asset digests before publishing it. Never move a released tag. A cancelled run can leave a `penjor-build/<run-id>` branch. Check its SHA and the run status before removing it.
 - After a successful build, update a clean local checkout with `git pull --ff-only origin jover`. Save a Git bundle of `jover` and its official Nightly tag and verify it in an empty repository.
 

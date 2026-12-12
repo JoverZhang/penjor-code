@@ -82,7 +82,8 @@ async function prepare({ upstreamTag, upstreamCommit }, mode, expected, date) {
   git("update-index", "--add", "--cacheinfo", "100644," + blob + "," + pinPath);
   const sha = git("commit-tree", git("write-tree"), "-p", parent, "-m", "Prepare Jover " + version);
   git("merge-base", "--is-ancestor", "HEAD", sha);
-  return { sha, version, linux: pin.buildLinux };
+  const workflows = git("diff", "--name-only", "HEAD", sha, "--", ".github/workflows") !== "";
+  return { sha, version, linux: pin.buildLinux, workflows };
 }
 
 async function main() {

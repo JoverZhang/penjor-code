@@ -41,6 +41,7 @@ jobs:
       sha: ${{ steps.merge.outputs.sha }}
       version: ${{ steps.merge.outputs.version }}
       linux: ${{ steps.merge.outputs.linux }}
+      workflows: ${{ steps.merge.outputs.workflows }}
       conflicts: ${{ steps.merge.outputs.conflicts }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -79,7 +80,7 @@ jobs:
       - name: Expose only the candidate to read-only build jobs
         if: steps.merge.outputs.sha != ''
         env:
-          GH_TOKEN: ${{ secrets.JOVER_PUSH_TOKEN || github.token }}
+          GH_TOKEN: ${{ steps.merge.outputs.workflows == 'true' && secrets.JOVER_PUSH_TOKEN || github.token }}
           SHA: ${{ steps.merge.outputs.sha }}
         run: |
           git -c credential.helper='!gh auth git-credential' push origin "$SHA:refs/heads/penjor-build/$GITHUB_RUN_ID"
@@ -116,7 +117,7 @@ jobs:
         run: |
           set -euo pipefail
           node scripts/update-release-package-versions.ts "$VERSION"
-          vp run build:desktop:bundle
+          vp run build:desktop:bundle || vp run build:desktop:bundle
           client=apps/server/dist/client
           if test -f "$client/.vite/manifest.json"; then
             cp "$client/.vite/manifest.json" "$client/vite-manifest.release.json"
@@ -190,7 +191,7 @@ jobs:
           create-storage-record: false
       - name: Fast-forward only the tested candidate and publish
         env:
-          GH_TOKEN: ${{ secrets.JOVER_PUSH_TOKEN || github.token }}
+          GH_TOKEN: ${{ needs.prepare.outputs.workflows == 'true' && secrets.JOVER_PUSH_TOKEN || github.token }}
         run: bash .github/scripts/jover-publish.sh publish
 
   cleanup:

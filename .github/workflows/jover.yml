@@ -44,7 +44,11 @@ jobs:
           [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-nightly\.[0-9]{8}\.[0-9]+$ ]]
           [[ "$base" =~ ^[0-9a-f]{40}$ && "${tag%-nightly.*}" = "v${version%-jover.*}" ]]
           git merge-base --is-ancestor "$base" HEAD
-          if git show-ref --verify --quiet "refs/tags/v$version"; then
+          # A PAT-authored promotion triggers another push event with the tag already present.
+          # Only the dispatch creates releases. A later CI-only change can reuse the published pin.
+          if git show-ref --verify --quiet "refs/tags/v$version" &&
+            ! { [[ "$GITHUB_EVENT_NAME" == push ]] && git merge-base --is-ancestor "v$version" HEAD &&
+              git diff --quiet "v$version" HEAD -- .github/jover-release.json; }; then
             echo "::error::Version $version has already been tagged"
             exit 1
           fi
