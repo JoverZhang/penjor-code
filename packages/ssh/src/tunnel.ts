@@ -121,7 +121,7 @@ export interface RemoteT3RunnerOptions {
   readonly releaseBaseUrl?: string | null;
 }
 
-const joverDownloads = "https://github.com/JoverZhang/t3code/releases/download";
+const joverDownloads = "https://github.com/JoverZhang/penjor-code/releases/download";
 const isInvalidTarget = Schema.is(SshInvalidTargetError);
 const isPinnedVersion = Schema.is(SshPinnedVersion);
 

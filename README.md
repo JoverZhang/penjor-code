@@ -2,7 +2,7 @@
 
 **Unofficial fork** of [pingdotgg/t3code](https://github.com/pingdotgg/t3code). This fork is independently maintained and has no affiliation with or endorsement from T3 Tools, Inc.
 
-[Download Penjor Code for Apple silicon](https://github.com/JoverZhang/t3code/releases) · [Update and rollback guide](./docs/operations/jover.md) · [Report a problem](https://github.com/JoverZhang/t3code/issues)
+[Download Penjor Code for Apple silicon](https://github.com/JoverZhang/penjor-code/releases) · [Update and rollback guide](./docs/operations/jover.md) · [Report a problem](https://github.com/JoverZhang/penjor-code/issues)
 
 Penjor Code follows published Nightlies on request. It shares the installed Nightly profile on Mac and can reuse an existing Linux service over SSH. Run one daily Mac client at a time. Back up the shared data before switching. The Mac build is ad hoc signed and not notarized.
 

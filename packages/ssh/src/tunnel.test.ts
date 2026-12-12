@@ -117,16 +117,16 @@ describe("ssh tunnel scripts", () => {
 
   it("keeps the same upstream home across desktop versions and isolates development", () => {
     for (const [profile, pin, home, source] of [
-      ["daily", undefined, ".t3", "pingdotgg"],
-      ["daily", jover, ".t3", "JoverZhang"],
-      ["daily", nightly, ".t3", "pingdotgg"],
-      ["dev", jover, ".t3-jover/lab/" + jover, "JoverZhang"],
-      ["dev", nightly, ".t3-jover/repro/" + nightly, "pingdotgg"],
+      ["daily", undefined, ".t3", "pingdotgg/t3code"],
+      ["daily", jover, ".t3", "JoverZhang/penjor-code"],
+      ["daily", nightly, ".t3", "pingdotgg/t3code"],
+      ["dev", jover, ".t3-jover/lab/" + jover, "JoverZhang/penjor-code"],
+      ["dev", nightly, ".t3-jover/repro/" + nightly, "pingdotgg/t3code"],
     ] as const) {
       const runner = SshTunnel.selectRemoteRunner({ ...base, joverProfile: profile }, pin);
       const script = SshTunnel.buildRemoteLaunchScript(runner);
       assert.equal(runner.archiveVersion, pin ?? nightly);
-      assert.include(script, `https://github.com/${source}/t3code/releases/download`);
+      assert.include(script, `https://github.com/${source}/releases/download`);
       assert.include(script, `DEFAULT_SERVER_HOME="$HOME/${home}"`);
       if (profile === "dev") assert.notInclude(script, "$HOME/.t3/");
       assert.notInclude(script, "@@T3_");

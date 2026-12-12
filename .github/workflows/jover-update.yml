@@ -30,7 +30,7 @@ env:
 
 jobs:
   prepare:
-    if: github.repository == 'JoverZhang/t3code' && github.ref == 'refs/heads/jover'
+    if: github.repository == 'JoverZhang/penjor-code' && github.ref == 'refs/heads/jover'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -215,7 +215,7 @@ jobs:
           fi
 
   report:
-    if: failure() && !cancelled() && github.repository == 'JoverZhang/t3code' && github.ref == 'refs/heads/jover'
+    if: failure() && !cancelled() && github.repository == 'JoverZhang/penjor-code' && github.ref == 'refs/heads/jover'
     needs: [prepare, linux, bundle, mac, publish, cleanup]
     runs-on: ubuntu-24.04
     permissions:

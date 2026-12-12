@@ -4,7 +4,7 @@ import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import * as NodeUtil from "node:util";
 
-const repository = "JoverZhang/t3code";
+const repository = "JoverZhang/penjor-code";
 const workflow = "jover-update.yml";
 const app = "Penjor Code.app";
 const installed = "/Applications/" + app;

@@ -683,7 +683,7 @@ jobs:
 
           vp run dist:desktop:artifact "${args[@]}" || {
             # Only Penjor retries packaging. Never retry a failing launch check.
-            [[ "$GITHUB_REPOSITORY" == JoverZhang/t3code && "${{ inputs.version }}" == *-jover.* ]] || exit 1
+            [[ "$GITHUB_REPOSITORY" == JoverZhang/penjor-code && "${{ inputs.version }}" == *-jover.* ]] || exit 1
             echo "::warning::Retrying Penjor packaging once"
             vp run dist:desktop:artifact "${args[@]}"
           }

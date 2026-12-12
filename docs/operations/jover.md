@@ -82,7 +82,7 @@ A first download needs access to the corresponding GitHub Release, a compatible 
 
 ## Update Penjor Code
 
-Use the [Penjor Code releases](https://github.com/JoverZhang/t3code/releases) for Apple silicon. Install the first Penjor Code DMG manually. Older builds named T3 Code (Jover) have no update feed. The bundle ID and shared daily profiles are unchanged. The binaries are ad hoc signed and have no Developer ID notarization. Keep macOS security checks enabled.
+Use the [Penjor Code releases](https://github.com/JoverZhang/penjor-code/releases) for Apple silicon. For a first installation or an upgrade from `0.1.16-jover.20261212.5` or earlier, install the DMG manually in `/Applications`. Version `.5` verifies updates against the former repository name. Starting with `0.1.16-jover.20261212.6`, the app verifies packages from `JoverZhang/penjor-code`. The bundle ID and shared daily profiles are unchanged. The binaries are ad hoc signed and have no Developer ID notarization. Keep macOS security checks enabled.
 
 1. Use a current GitHub CLI at `/opt/homebrew/bin/gh` and sign in to GitHub.com with the system credential store. Check access with `gh auth status`. The maintainer needs Actions write access on this fork to start builds. Never embed a token in the app or in a workflow input.
 2. Choose **Penjor Code → Check for Updates**. The app checks for an already published Penjor Code package first. Otherwise it checks official Nightlies. Choose **Build update** to start the [release workflow](../../.github/workflows/jover-update.yml) for the displayed tag. A second click can show progress. If you close the app, check again after the run completes.
@@ -91,10 +91,10 @@ Use the [Penjor Code releases](https://github.com/JoverZhang/t3code/releases) fo
 
 ## Release from the fork
 
-Keep `origin` on `JoverZhang/t3code` and `upstream` on `pingdotgg/t3code`. The default branch is `jover`. Keep `main` for upstream code. The workflow runs on demand and has no timer. From a clean checkout, either choose **Run workflow** on [GitHub Actions](https://github.com/JoverZhang/t3code/actions/workflows/jover-update.yml) or run one of the following commands.
+Keep `origin` on `JoverZhang/penjor-code` and `upstream` on `pingdotgg/t3code`. The default branch is `jover`. Keep `main` for upstream code. The workflow runs on demand and has no timer. From a clean checkout, either choose **Run workflow** on [GitHub Actions](https://github.com/JoverZhang/penjor-code/actions/workflows/jover-update.yml) or run one of the following commands.
 
-- `gh workflow run jover-update.yml --repo JoverZhang/t3code --ref jover -f mode=latest` follows the highest published official Nightly. It skips the build if the pin is current.
-- `gh workflow run jover-update.yml --repo JoverZhang/t3code --ref jover -f mode=current` publishes changes to the fork while keeping the current Nightly. Each build receives a new `X.Y.Z-jover.YYYYMMDD.N` version.
+- `gh workflow run jover-update.yml --repo JoverZhang/penjor-code --ref jover -f mode=latest` follows the highest published official Nightly. It skips the build if the pin is current.
+- `gh workflow run jover-update.yml --repo JoverZhang/penjor-code --ref jover -f mode=current` publishes changes to the fork while keeping the current Nightly. Each build receives a new `X.Y.Z-jover.YYYYMMDD.N` version.
 
 [The selector](../../.github/scripts/jover-nightly.cjs) checks tags, commits, version order and release assets using the [upstream rules](../../.github/scripts/check-nightly-release.cjs). A moved tag or stale desktop selection stops the run. The workflow merges into a temporary candidate that descends from the original fork head. It keeps the merge and [version record](../../.github/jover-release.json) as separate commits. The [Linux checks](../../.github/workflows/jover.yml) and [upstream desktop packaging and launch check](../../.github/workflows/release-desktop.yml) run with read-only permissions.
 
@@ -103,14 +103,14 @@ With `buildLinux: false` the existing Linux service stays in use. Enable Linux x
 To verify a downloaded ZIP independently, run the following in the download directory with only the selected archive present.
 
 ```sh
-gh attestation verify Penjor-Code-*-arm64.zip --repo JoverZhang/t3code \
-  --signer-workflow JoverZhang/t3code/.github/workflows/jover-update.yml \
+gh attestation verify Penjor-Code-*-arm64.zip --repo JoverZhang/penjor-code \
+  --signer-workflow JoverZhang/penjor-code/.github/workflows/jover-update.yml \
   --source-ref refs/heads/jover --deny-self-hosted-runners
 ```
 
 ### Recover a failed run
 
-- The desktop bundle and packaging commands each retry once. A failed stage creates or updates an [issue](https://github.com/JoverZhang/t3code/issues) for that Nightly and stage. The report contains the run URL, starting commit and conflicting paths when available. Issue handling is separate from the release workflow.
+- The desktop bundle and packaging commands each retry once. A failed stage creates or updates an [issue](https://github.com/JoverZhang/penjor-code/issues) for that Nightly and stage. The report contains the run URL, starting commit and conflicting paths when available. Issue handling is separate from the release workflow.
 - On conflict, resolve the indicated tag against the latest `jover` in a separate checkout. Verify the selected commit, preserve the shared home and migration boundaries, run `vp run check:changed`, and review the diff. Push the resolution to `jover`, then run `latest` again. If a later Nightly has shipped, review the new selection first.
 - If a release changes files under `.github/workflows`, GitHub may reject the built-in token. A maintainer can use a repository-scoped `JOVER_PUSH_TOKEN` with Contents and Workflows write access. Only the trusted push and publish steps select it when the candidate changes workflow files. Other releases use the short-lived workflow token. Keep Issues enabled.
 - If the final publication request fails after the branch and tag advance, verify the draft against the immutable tag and asset digests before publishing it. Never move a released tag. A cancelled run can leave a `penjor-build/<run-id>` branch. Check its SHA and the run status before removing it.

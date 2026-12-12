@@ -22,7 +22,7 @@ env:
 
 jobs:
   linux:
-    if: github.repository == 'JoverZhang/t3code'
+    if: github.repository == 'JoverZhang/penjor-code'
     name: Shared Linux home and optional x64 package
     runs-on: ubuntu-24.04
     timeout-minutes: 45
