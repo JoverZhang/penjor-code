@@ -559,7 +559,7 @@ export function AddEnvironmentDialog({
             >
               <T>Pin a release to use a separate test directory.</T>
               <span className="mt-1 block font-mono">
-                0.1.16-jover.20261212.1 / 0.1.16-nightly.20261212.6093
+                0.1.16-jover.20261212.2 / 0.1.16-nightly.20261212.6106
               </span>
             </span>
           </label>

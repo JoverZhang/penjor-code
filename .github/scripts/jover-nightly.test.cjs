@@ -12,11 +12,10 @@ const release = {
   assets: [
     "SHA256SUMS",
     "T3-Code-0.1.16-nightly.20261212.6106-arm64.dmg",
-    "t3-0.1.16-nightly.20261212.6106-linux-arm64.tar.gz",
     "t3-0.1.16-nightly.20261212.6106-linux-x64.tar.gz",
   ].map((name) => ({ name, state: "uploaded", size: 1 })),
 };
-test("requires a published Nightly with both Linux archives, the Mac DMG and checksums", () => {
+test("requires a published Nightly with the Linux x64 archive, the Mac DMG and checksums", () => {
   checkAssets(tag, release);
   for (const patch of [
     { draft: true },

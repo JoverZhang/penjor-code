@@ -18,18 +18,11 @@ env:
 jobs:
   linux:
     if: github.repository == 'JoverZhang/t3code'
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - arch: x64
-            runner: ubuntu-24.04
-          - arch: arm64
-            runner: ubuntu-24.04-arm
-    runs-on: ${{ matrix.runner }}
+    name: Linux x64
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
-      ARCH: ${{ matrix.arch }}
+      ARCH: x64
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -51,7 +44,6 @@ jobs:
           fi
           echo "APP_VERSION=$version" >> "$GITHUB_ENV"
       - name: Confirm the official published Nightly when changing the baseline
-        if: matrix.arch == 'x64'
         env:
           GH_TOKEN: ${{ github.token }}
           BEFORE: ${{ github.event.before }}
@@ -97,37 +89,20 @@ jobs:
             --resource-monitor-dir "$RUNNER_TEMP/cli-resource-monitor" --output-dir release-cli
           node scripts/smoke-cli-archive.ts --archive "release-cli/t3-$APP_VERSION-linux-$ARCH.tar.gz" \
             --expect-version "$APP_VERSION"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: linux-${{ matrix.arch }}
-          path: release-cli/*.tar.gz
-          if-no-files-found: error
-          retention-days: 7
-
-  candidate:
-    needs: linux
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: linux-*
-          path: candidate
-          merge-multiple: true
       - name: Record the exact source and SHA-256 checksums
         run: |
           set -euo pipefail
-          cd candidate
+          cd release-cli
           version=$(jq -er .version ../.github/jover-release.json)
           jq --arg sha "$GITHUB_SHA" '. + {forkCommit: $sha}' ../.github/jover-release.json > build.json
-          sha256sum "t3-$version-linux-x64.tar.gz" "t3-$version-linux-arm64.tar.gz" build.json > SHA256SUMS
+          sha256sum "t3-$version-linux-x64.tar.gz" build.json > SHA256SUMS
           sha256sum --check SHA256SUMS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: jover-${{ github.sha }}
-          path: candidate/
+          path: |
+            release-cli/t3-*-linux-x64.tar.gz
+            release-cli/build.json
+            release-cli/SHA256SUMS
           if-no-files-found: error
           retention-days: 30

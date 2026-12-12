@@ -167,9 +167,10 @@ describe("ssh tunnel scripts", () => {
 
   it.each([
     { arch: "x86_64", asset: "x64", fault: "" },
-    { arch: "aarch64", asset: "arm64", fault: "" },
+    { arch: "aarch64", asset: "arm64", fault: "require Linux x64" },
     { arch: "amd64", asset: "x64", fault: "Checksum mismatch" },
-    { arch: "arm64", asset: "arm64", fault: "Wrong executable version" },
+    { arch: "arm64", asset: "arm64", fault: "require Linux x64" },
+    { arch: "x86_64", asset: "x64", fault: "Wrong executable version" },
     { arch: "mips", asset: "", fault: "require Linux" },
   ])("validates the jover archive on $arch ($fault)", ({ arch, asset, fault }) => {
     const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "ssh release "));

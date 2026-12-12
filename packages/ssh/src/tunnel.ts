@@ -555,9 +555,13 @@ T3_RELEASE_BASE_URL_SHOWN=@@T3_RELEASE_BASE_URL_SHOWN@@
 T3_VERSIONS="@@T3_HOME@@/runtime/versions"
 if [ "@@T3_JOVER@@" = 1 ]; then
   case "$(uname -s) $(uname -m)" in
-    "Linux arm64" | "Linux aarch64") T3_PLATFORM_KEY="linux-arm64" ;;
+    "Linux arm64" | "Linux aarch64")
+      case "$T3_ARCHIVE_VERSION" in
+        *-nightly.*) T3_PLATFORM_KEY="linux-arm64" ;;
+        *) echo "Jover builds require Linux x64." >&2; exit 1 ;;
+      esac ;;
     "Linux x86_64" | "Linux amd64") T3_PLATFORM_KEY="linux-x64" ;;
-    *) echo "Jover SSH releases require Linux arm64 or x64." >&2; exit 1 ;;
+    *) echo "SSH releases require Linux x64 or an official Nightly on Linux arm64." >&2; exit 1 ;;
   esac
   T3_VERSIONS="$T3_VERSIONS/$T3_PLATFORM_KEY"
 fi

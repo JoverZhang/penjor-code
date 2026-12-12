@@ -59,7 +59,6 @@ function checkAssets(tag, release) {
   for (const file of [
     "SHA256SUMS",
     `T3-Code-${version}-arm64.dmg`,
-    `t3-${version}-linux-arm64.tar.gz`,
     `t3-${version}-linux-x64.tar.gz`,
   ]) {
     if (!files.has(file)) throw new Error(`Missing ${file} in ${tag}.`);
