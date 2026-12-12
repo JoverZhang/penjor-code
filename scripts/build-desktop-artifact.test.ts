@@ -313,6 +313,27 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       }),
   );
 
+  it.effect("gives the Jover bundle its own identity and no update feed", () =>
+    Effect.gen(function* () {
+      const config = yield* createBuildConfig(
+        "mac",
+        "dmg",
+        "0.1.16-jover.20261212.1",
+        false,
+        false,
+        undefined,
+        undefined,
+      );
+      assert.equal(config.appId, "dev.jover.t3code");
+      assert.equal(config.productName, "T3 Code (Jover)");
+      assert.isNull(config.publish);
+      assert.deepEqual(
+        (config.mac as { protocols: { schemes: string[] }[] }).protocols[0]?.schemes,
+        ["t3code-jover"],
+      );
+    }),
+  );
+
   it.effect("omits update feeds for pull request preview builds", () =>
     Effect.gen(function* () {
       const preview = yield* createBuildConfig(

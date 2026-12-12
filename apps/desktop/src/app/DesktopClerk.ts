@@ -136,7 +136,7 @@ export const make = Effect.gen(function* () {
     return true;
   };
   yield* electronApp.on("open-url", (event: { preventDefault: () => void }, url: string) => {
-    if (handleOpenUrl(url)) event.preventDefault();
+    if (handleOpenUrl(url.replace(/^t3code-jover:/u, "t3code:"))) event.preventDefault();
   });
 
   yield* Effect.acquireRelease(

@@ -236,7 +236,10 @@ describe("DesktopClerk", () => {
       const clerk = yield* DesktopClerk.DesktopClerk;
       listeners.get("second-instance")?.({}, ["t3", first]);
       listeners.get("second-instance")?.({}, ["t3", second]);
-      listeners.get("open-url")?.({ preventDefault: () => undefined }, launchPair);
+      listeners.get("open-url")?.(
+        { preventDefault: () => undefined },
+        launchPair.replace("t3code:", "t3code-jover:"),
+      );
       assert.deepEqual(received, []);
 
       yield* clerk.configure;

@@ -96,6 +96,7 @@ function resolveDesktopAppStageLabel(input: {
     return "Dev";
   }
 
+  if (input.appVersion.includes("-jover.")) return "Jover";
   return isNightlyDesktopVersion(input.appVersion) ? "Nightly" : "Beta";
 }
 
