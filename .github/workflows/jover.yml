@@ -50,6 +50,29 @@ jobs:
             exit 1
           fi
           echo "APP_VERSION=$version" >> "$GITHUB_ENV"
+      - name: Confirm the official published Nightly when changing the baseline
+        if: matrix.arch == 'x64'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          node --test .github/scripts/{check-nightly-release,jover-nightly}.test.cjs
+          if git cat-file -e "${BEFORE}:.github/jover-release.json" 2>/dev/null; then
+            git show "${BEFORE}:.github/jover-release.json" > "$RUNNER_TEMP/previous-pin.json"
+            node -e '
+              const previous = require(process.argv[1]);
+              const current = require("./.github/jover-release.json");
+              require("./.github/scripts/jover-nightly.cjs")
+                .checkAdvance(previous, current.upstreamTag, current.upstreamCommit)
+                .catch((error) => { console.error(error.message); process.exitCode = 1; });
+            ' "$RUNNER_TEMP/previous-pin.json"
+            if [[ "$(jq -r .upstreamCommit "$RUNNER_TEMP/previous-pin.json")" == "$(jq -r .upstreamCommit .github/jover-release.json)" ]] &&
+              [[ "$(jq -r .upstreamTag "$RUNNER_TEMP/previous-pin.json")" == "$(jq -r .upstreamTag .github/jover-release.json)" ]]; then
+              exit 0
+            fi
+          fi
+          node .github/scripts/jover-nightly.cjs --verify
       - uses: ./.github/actions/setup-ci-deps
         with:
           save-pnpm-store: "false"
