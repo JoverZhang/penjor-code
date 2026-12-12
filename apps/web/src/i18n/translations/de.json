@@ -8491,6 +8491,7 @@
   "5c6a6009aedbf1d0": "Alles auswählen",
   "24c98c5086b8e76e": "Keine auswählen",
   "bbc5a6605d82655d": [["status"], ": ", ["title"]],
+  "d5fee41d56b41893": "Dateiauszug",
   "ebabfd5ade14ab44": "Review-Kommentar",
   "46514921584caa25": [
     [
@@ -12326,6 +12327,7 @@
   "3c36a7c887389a2b": "Screenshot fehlgeschlagen. Versuche es erneut.",
   "d42b8c628ac8a27d": "Unerwartete Antwort auf den Android-Faltbefehl.",
   "c586847a4804bd0e": ["Faltbefehl fehlgeschlagen (", ["status"], ")."],
+  "1d693f240f41851d": "Zitieren",
   "f3722f25e8b86480": "Kommentar löschen",
   "af7899e312a4e8a6": "Kommentar hinzufügen…",
   "2460963f1dc69e20": ["Zeilen ", ["rangeLabel"], " kommentieren"],
@@ -12537,6 +12539,9 @@
     },
     ". Prüfe den Pfad des Links oder suche die Datei unter Dateien."
   ],
+  "dcb66ca96253d444": "Auswahl im Eingabefeld zitieren",
+  "d1e9fedec3944e77": "Auswahl kommentieren",
+  "742ebcf8df19d4d8": "Kommentieren",
   "a88409ec4e4a99a3": "Die Schriftart konnte nicht geladen werden.",
   "e57f07999371a29c": "Schriftvorschauen sind auf 10 MB begrenzt.",
   "2e6b284aee404f34": "Die Schriftart ist nicht verfügbar.",
@@ -16006,16 +16011,7 @@
   "e05df18a60c4310e": "Gemeinsame Richtlinie",
   "1a242d5421628927": "Steuert, ob Hintergrundarbeit laufen darf, nachdem ein abonniertes Intervall ausgelöst wurde.",
   "77fdf9a4e5c0285d": "Status der Remote-Branches im Hintergrund aktualisieren.",
-  "f611fca39aa67e8f": [
-    [
-      "count",
-      "plural",
-      {
-        "one": "Sekunde",
-        "other": "Sekunden"
-      }
-    ]
-  ],
+  "f611fca39aa67e8f": [["count", "plural", { "one": "Sekunde", "other": "Sekunden" }]],
   "ec045fc4902f8611": "Intervall für Anbieterzustand",
   "bae66b38e31db722": "Verfügbarkeit, Versionen und Anmeldestatus der Anbieter aktualisieren. Aktualisierungen des Modellkatalogs folgen den Update-Prüfungen der Anbieter.",
   "4105164e21ea3baf": "Energiemonitor des Hosts",
@@ -23490,6 +23486,12 @@
     ],
     ")"
   ],
+  "00965e5fc25107db": ["Unterbrechen (", ["shortcut"], ")"],
+  "d01cbbcbbb3545c6": "Nach oben",
+  "020d18c320e5dd3f": "Nach unten",
+  "f706aecb14cff5d5": ["Eingabe: ", ["tokens"], ", ", ["cached"], " im Cache"],
+  "4dfea773d58f15a8": ["Eingabe: ", ["tokens"]],
+  "a9de1f058a7e1f55": ["Ausgabe: ", ["tokens"]],
   "6c15be6585fd9c39": "Installierter Desktopversion folgen",
   "eaac52047125dd4c": "Remote-Version von t3",
   "2543c09facadec70": "Eine feste Version verwendet ein eigenes Testverzeichnis.",
