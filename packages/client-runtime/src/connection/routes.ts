@@ -593,5 +593,11 @@ export function removedWithRelay(entry: ConnectionCatalogEntry): boolean {
 }
 
 export function sshTargetKey(target: DesktopSshEnvironmentTarget): string {
-  return JSON.stringify([target.alias, target.hostname, target.username, target.port]);
+  return JSON.stringify([
+    target.alias,
+    target.hostname,
+    target.username,
+    target.port,
+    ...(target.pinnedVersion === undefined ? [] : [target.pinnedVersion]),
+  ]);
 }

@@ -202,7 +202,13 @@ export function SavedBackendListRow({
     copyTraceIdToClipboard(traceId, { traceId });
   };
   const { copyToClipboard: copyMcpUrl } = useCopyMcpUrl();
-  const versionMismatch = resolveServerConfigVersionMismatch(environment.serverConfig, messages);
+  const ssh = Option.getOrNull(environment.entry.profile);
+  const sshVersion =
+    ssh?._tag === "SshConnectionProfile" ? (ssh.target.pinnedVersion ?? APP_VERSION) : null;
+  // SSH releases are installed by the desktop. An upstream self-update would break the pin.
+  const versionMismatch = sshVersion
+    ? null
+    : resolveServerConfigVersionMismatch(environment.serverConfig, messages);
   const serverUpdateState = useAtomValue(serverEnvironment.updateStateAtom(environmentId));
   const resumingServerUpdate =
     serverUpdateState.status === "running" && serverUpdateState.stage === "resuming";
@@ -250,6 +256,8 @@ export function SavedBackendListRow({
     environmentTransportLabel(environment, connectedTarget, messages),
     // The headline below names the failure in full.
     diagnosis ? null : resumingServerUpdate ? gt`Restarting` : status.text,
+    sshVersion ? gt`Target ${{ version: sshVersion }}` : null,
+    sshVersion && isConnected && serverVersion ? gt`Running ${{ version: serverVersion }}` : null,
     enabled && versionMismatch ? serverVersion : null,
   ]
     .filter((value): value is string => value !== null)

@@ -1,5 +1,6 @@
 // oxlint-disable effecttsgo/node-builtin-import -- Runs the generated runner in a real shell.
 import * as NodeChildProcess from "node:child_process";
+import { ORCHESTRATION_PROTOCOL_VERSION } from "@t3tools/contracts";
 import * as NodeFS from "node:fs";
 import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
@@ -109,6 +110,133 @@ const launchStateKey = (command: ChildProcess.Command) =>
   /exec sh -s -- ([^"]+)"/u.exec(commandArgs(command).join(" "))?.[1];
 
 describe("ssh tunnel scripts", () => {
+  const jover = "0.1.16-jover.20261212.1";
+  const nightly = "0.1.16-nightly.20261212.6093";
+  const base = { joverProfile: "daily", archiveVersion: jover } as const;
+
+  it("keeps daily, pinned builds and upstream reproductions in different homes", () => {
+    for (const [pin, suffix, source] of [
+      [undefined, "daily", "JoverZhang"],
+      [jover, "lab/" + jover, "JoverZhang"],
+      [nightly, "repro/" + nightly, "pingdotgg"],
+    ] as const) {
+      const runner = SshTunnel.selectRemoteRunner(base, pin);
+      const script = SshTunnel.buildRemoteLaunchScript(runner);
+      assert.equal(runner.archiveVersion, pin ?? jover);
+      assert.include(script, `https://github.com/${source}/t3code/releases/download`);
+      assert.include(script, `DEFAULT_SERVER_HOME="$HOME/.t3-jover/${suffix}"`);
+      assert.notInclude(script, "$HOME/.t3/");
+      assert.notInclude(script, "@@T3_");
+      assert.equal(NodeChildProcess.spawnSync("sh", ["-n"], { input: script }).status, 0);
+    }
+    for (const pin of ["latest", "../nightly", "1.2.3", "v" + nightly, jover + "+other"]) {
+      assert.throws(() => SshTunnel.selectRemoteRunner(base, pin));
+    }
+    assert.throws(() => SshTunnel.selectRemoteRunner({ ...base, archiveVersion: nightly }));
+    assert.throws(() => SshTunnel.selectRemoteRunner({ ...base, joverProfile: "dev" }));
+  });
+
+  it.effect("checks the live version and protocol before using credentials", () =>
+    Effect.gen(function* () {
+      const probe = (serverVersion: string, protocol: number) =>
+        SshTunnel.verifyRemoteRelease("http://127.0.0.1:3773/", jover).pipe(
+          Effect.provideService(
+            HttpClient.HttpClient,
+            HttpClient.make((request) =>
+              Effect.succeed(
+                HttpClientResponse.fromWeb(
+                  request,
+                  Response.json({
+                    environmentId: "lab",
+                    serverVersion,
+                    orchestrationProtocolVersion: protocol,
+                  }),
+                ),
+              ),
+            ),
+          ),
+        );
+      assert.equal((yield* probe(jover, ORCHESTRATION_PROTOCOL_VERSION)).environmentId, "lab");
+      assert.include(
+        (yield* Effect.flip(probe(nightly, ORCHESTRATION_PROTOCOL_VERSION))).message,
+        nightly,
+      );
+      assert.include((yield* Effect.flip(probe(jover, 99))).message, "protocol 99");
+    }),
+  );
+
+  it.each([
+    { arch: "x86_64", asset: "x64", fault: "" },
+    { arch: "aarch64", asset: "arm64", fault: "" },
+    { arch: "amd64", asset: "x64", fault: "Checksum mismatch" },
+    { arch: "arm64", asset: "arm64", fault: "Wrong executable version" },
+    { arch: "mips", asset: "", fault: "require Linux" },
+  ])("validates the jover archive on $arch ($fault)", ({ arch, asset, fault }) => {
+    const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "ssh release "));
+    try {
+      const bin = NodePath.join(root, "bin");
+      NodeFS.mkdirSync(bin);
+      const script = (file: string, body: string) =>
+        NodeFS.writeFileSync(NodePath.join(bin, file), "#!/bin/sh\n" + body + "\n", {
+          mode: 0o755,
+        });
+      script("uname", `if [ "$1" = -s ]; then echo Linux; else echo ${arch}; fi`);
+      script("t3", `echo "t3 v${jover}"; touch "$HOME/path-used"`);
+      if (HostProcess.Platform.defaultValue() === "darwin")
+        script("sha256sum", "exec shasum -a 256");
+      script("curl", 'while [ "$1" != -o ]; do url="$1"; shift; done; cp "$HOME/${url##*/}" "$2"');
+      const filename = `t3-${jover}-linux-${asset}.tar.gz`;
+      const archive = NodePath.join(root, filename);
+      NodeFS.mkdirSync(NodePath.join(root, "package"));
+      NodeFS.writeFileSync(
+        NodePath.join(root, "package", "t3"),
+        `#!/bin/sh\necho 't3 v${fault === "Wrong executable version" ? nightly : jover}'\n`,
+        { mode: 0o755 },
+      );
+      NodeChildProcess.execFileSync("tar", ["-czf", archive, "package"], { cwd: root });
+      const digest = NodeChildProcess.execFileSync("sha256sum", [], {
+        env: { PATH: bin + ":/usr/bin:/bin" },
+        input: NodeFS.readFileSync(archive),
+        encoding: "utf8",
+      }).split(" ")[0];
+      NodeFS.writeFileSync(
+        NodePath.join(root, "SHA256SUMS"),
+        `${fault === "Checksum mismatch" ? "0".repeat(64) : digest}  ${filename}\n`,
+      );
+      script("runner", SshTunnel.buildRemoteT3RunnerScript(SshTunnel.selectRemoteRunner(base)));
+      const run = () =>
+        NodeChildProcess.spawnSync("sh", [NodePath.join(bin, "runner"), "--version"], {
+          env: { HOME: root, PATH: bin + ":/usr/bin:/bin" },
+          encoding: "utf8",
+        });
+      const result = run();
+      const installed = NodePath.join(
+        root,
+        ".t3-jover",
+        "daily",
+        "runtime",
+        "versions",
+        "linux-" + asset,
+        jover,
+        "t3",
+      );
+      if (fault) {
+        assert.notEqual(result.status, 0);
+        assert.include(result.stderr, fault);
+        assert.isFalse(NodeFS.existsSync(installed));
+      } else {
+        assert.equal(result.status, 0, result.stderr);
+        assert.equal(result.stdout.trim(), "t3 v" + jover);
+        NodeFS.appendFileSync(installed, "# changed");
+        assert.include(run().stderr, "failed verification");
+      }
+      assert.isFalse(NodeFS.existsSync(NodePath.join(root, "path-used")));
+      assert.isFalse(NodeFS.existsSync(NodePath.join(root, ".t3")));
+    } finally {
+      NodeFS.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it("rejects archive versions that are not a single exact version segment", () => {
     for (const archiveVersion of [
       "../other",

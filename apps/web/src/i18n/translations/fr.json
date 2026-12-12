@@ -16017,7 +16017,16 @@
   "e05df18a60c4310e": "Politique partagée",
   "1a242d5421628927": "Détermine si le travail en arrière-plan peut s’exécuter après le déclenchement d’un intervalle abonné.",
   "77fdf9a4e5c0285d": "Actualiser l’état des branches distantes en arrière-plan.",
-  "f611fca39aa67e8f": [["count", "plural", { "one": "seconde", "other": "secondes" }]],
+  "f611fca39aa67e8f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": "seconde",
+        "other": "secondes"
+      }
+    ]
+  ],
   "ec045fc4902f8611": "Intervalle de santé des fournisseurs",
   "bae66b38e31db722": "Actualise la disponibilité, les versions et l’état d’authentification des fournisseurs. Les mises à jour du catalogue de modèles suivent les vérifications de mise à jour des fournisseurs.",
   "4105164e21ea3baf": "Moniteur d’alimentation de l’hôte",
@@ -23517,5 +23526,10 @@
       }
     ],
     ")"
-  ]
+  ],
+  "6c15be6585fd9c39": "Suivre la version installée sur le bureau",
+  "eaac52047125dd4c": "Version distante de t3",
+  "2543c09facadec70": "Épinglez une version pour utiliser un répertoire de test distinct.",
+  "7c1c93a8467e932e": ["Cible ", ["version"]],
+  "0a29d678f3b2be3a": ["En cours ", ["version"]]
 }

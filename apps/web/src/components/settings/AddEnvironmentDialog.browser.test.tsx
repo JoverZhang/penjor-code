@@ -125,6 +125,22 @@ describe("AddEnvironmentDialog", () => {
     });
   });
 
+  it("rejects moving channels and saves a Nightly pin on the SSH route", async () => {
+    using _bridge = setup();
+    await using _screen = await render(<Owner />);
+    await openDialogOnSsh();
+    const version = page.getByPlaceholder("Follow the installed desktop version");
+    await userEvent.fill(version, "nightly");
+    await userEvent.fill(page.getByPlaceholder("Search hosts or type devbox"), "devbox");
+    const add = page.getByRole("dialog").getByRole("button", { name: "Add environment" });
+    await expect.element(add).toBeDisabled();
+    await userEvent.fill(version, "v0.1.16-nightly.20261212.6093");
+    await userEvent.click(add);
+    expect(mocks.connectSshEnvironment.mock.calls[0]![0]).toMatchObject({
+      target: { pinnedVersion: "0.1.16-nightly.20261212.6093" },
+    });
+  });
+
   it("reopens on Remote link after adding an SSH environment", async () => {
     using _bridge = setup();
     await using _screen = await render(<Owner />);

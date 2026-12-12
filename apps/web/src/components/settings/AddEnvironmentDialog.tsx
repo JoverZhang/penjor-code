@@ -6,6 +6,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { T, useGT, useMessages, Var } from "gt-react";
 import {
+  SshPinnedVersion,
   type DesktopDiscoveredSshHost,
   type DesktopSshEnvironmentTarget,
 } from "@t3tools/contracts";
@@ -18,6 +19,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 
 import { cn } from "../../lib/utils";
 import { formatDesktopSshTarget } from "./EnvironmentRow";
@@ -70,6 +72,7 @@ import {
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 const SSH_PROTOCOL_NAME = "SSH";
+const isPinnedVersion = Schema.is(SshPinnedVersion);
 const EMPTY_DISCOVERED_SSH_HOSTS: ReadonlyArray<DesktopDiscoveredSshHost> = [];
 // known_hosts can list one host on several ports. Its own bracketed form keeps an IPv6
 // host's port separate from the address; no portless known_hosts entry has that form.
@@ -105,6 +108,9 @@ export function AddEnvironmentDialog({
     reportFailure: false,
   });
   const relayDiscoveryState = useRelayEnvironmentDiscovery();
+  const [sshVersion, setSshVersion] = useState("");
+  const pinnedVersion = sshVersion.trim().replace(/^v/u, "");
+  const invalidPin = sshVersion.trim() !== "" && !isPinnedVersion(pinnedVersion);
   const savedDesktopSshEnvironmentKeys = (() => {
     const keys = new Set<string>();
     for (const environment of savedEnvironments) {
@@ -117,6 +123,7 @@ export function AddEnvironmentDialog({
         continue;
       }
       const target = profile.value.target;
+      if ((target.pinnedVersion ?? "") !== pinnedVersion) continue;
       keys.add(target.alias);
       keys.add(formatDesktopSshTarget(target));
     }
@@ -168,18 +175,20 @@ export function AddEnvironmentDialog({
       setSavedBackendHost(prefill?.host ?? "");
       setSavedBackendPairingCode("");
       setSavedBackendSshHost("");
+      setSshVersion("");
       setSavedBackendSshUsername("");
       setSavedBackendSshPort("");
     }
     onOpenChange(nextOpen);
   };
   const connectSavedBackendSshTarget = async (target: DesktopSshEnvironmentTarget) => {
+    if (invalidPin) return;
     const session = savedBackendSessionRef.current;
     setIsAddingSavedBackend(true);
     onErrorChange(null);
     const expected = routeTarget ?? prefill;
     const result = await connectSshEnvironment({
-      target,
+      target: pinnedVersion ? { ...target, pinnedVersion } : target,
       label: "",
       ...(expected ? { expectedEnvironmentId: expected.environmentId } : {}),
     });
@@ -527,6 +536,31 @@ export function AddEnvironmentDialog({
     <div className="space-y-4">
       <div className="space-y-3">
         <div className="block">
+          <label className="block mb-3">
+            <span className="mb-1.5 block text-xs font-medium text-foreground">
+              <T>Remote t3 version</T>
+            </span>
+            <Input
+              value={sshVersion}
+              onChange={(event) => setSshVersion(event.target.value)}
+              onKeyDown={handleSavedBackendSshFieldKeyDown}
+              placeholder={gt`Follow the installed desktop version`}
+              disabled={isAddingSavedBackend}
+              aria-invalid={invalidPin}
+              spellCheck={false}
+            />
+            <span
+              className={cn(
+                "mt-1 block text-xs",
+                invalidPin ? "text-destructive" : "text-muted-foreground",
+              )}
+            >
+              <T>Pin a release to use a separate test directory.</T>
+              <span className="mt-1 block font-mono">
+                0.1.16-jover.20261212.1 / 0.1.16-nightly.20261212.6093
+              </span>
+            </span>
+          </label>
           <label
             htmlFor="saved-backend-ssh-host"
             className="mb-1.5 block text-xs font-medium text-foreground"
@@ -646,7 +680,7 @@ export function AddEnvironmentDialog({
         <Button
           variant="outline"
           className="w-full"
-          disabled={isAddingSavedBackend}
+          disabled={isAddingSavedBackend || invalidPin}
           onClick={() => void handleAddSavedBackend()}
         >
           <PlusIcon className="size-3.5" />

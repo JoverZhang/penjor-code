@@ -17290,7 +17290,12 @@
     [
       "count",
       "plural",
-      { "few": "sekundy", "many": "sekund", "one": "sekunda", "other": "sekundy" }
+      {
+        "few": "sekundy",
+        "many": "sekund",
+        "one": "sekunda",
+        "other": "sekundy"
+      }
     ]
   ],
   "ec045fc4902f8611": "Interwał sprawdzania stanu dostawcy",
@@ -25056,5 +25061,10 @@
       }
     ],
     ")"
-  ]
+  ],
+  "6c15be6585fd9c39": "Użyj zainstalowanej wersji aplikacji",
+  "eaac52047125dd4c": "Zdalna wersja t3",
+  "2543c09facadec70": "Przypnij wersję, aby użyć osobnego katalogu testowego.",
+  "7c1c93a8467e932e": ["Docelowa ", ["version"]],
+  "0a29d678f3b2be3a": ["Uruchomiona ", ["version"]]
 }

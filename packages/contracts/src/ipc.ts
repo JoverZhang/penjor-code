@@ -402,7 +402,15 @@ export const DesktopEnvironmentBootstrapSchema = Schema.Struct({
   bootstrapToken: Schema.optionalKey(Schema.String),
 });
 
+// Only released, versioned artifacts can be pinned. No host paths, URLs or moving channels.
+export const SshPinnedVersion = Schema.String.check(
+  Schema.isPattern(
+    /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)-(?:jover|nightly)\.\d{8}\.(?:0|[1-9]\d*)$/u,
+  ),
+);
+
 export const DesktopSshEnvironmentTargetSchema = Schema.Struct({
+  pinnedVersion: Schema.optionalKey(SshPinnedVersion),
   alias: Schema.String,
   hostname: Schema.String,
   username: Schema.NullOr(Schema.String),
